@@ -10,6 +10,11 @@ on:
   schedule:
     - cron: '0 6 * * 1'
 
+# A newer push to the same branch or pull request cancels the run it supersedes; the weekly run has a group of its own.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && 'schedule' || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -22,6 +27,8 @@ jobs:
   build:
     name: Node ${{ matrix.node }}
     runs-on: ubuntu-latest
+    # About twice its usual time, never under 5 minutes; a hung job ends here, not at six hours.
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
