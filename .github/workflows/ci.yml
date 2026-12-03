@@ -22,7 +22,7 @@ jobs:
   # The committed lockfile's advisories against .github/advisories.txt: a new one fails, a listed one that is gone
   # fails until its line is taken off (coolms/.github, npm-advisories.yml).
   advisories:
-    uses: coolms/.github/.github/workflows/npm-advisories.yml@develop
+    uses: coolms/.github/.github/workflows/npm-advisories.yml@ae68f463e29ea49aa9d46513b6871aa42e3178db # develop 2026-12-03
 
   build:
     name: Node ${{ matrix.node }}
@@ -37,9 +37,9 @@ jobs:
         node: ['22', '24', '26']
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ matrix.node }}
           cache: npm
