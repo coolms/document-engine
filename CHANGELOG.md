@@ -11,6 +11,8 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+- **`engines.node` starts at 22.13 on the 22 line**, the lowest release its build and test tools run on.
+
 ### Changed
 
 - `"sideEffects": false`: no module of the package does anything on import (no global, no registration, no font loaded until asked), so a bundler may drop what it does not use.
@@ -19,8 +21,8 @@ predate this file would be a worse record than not having them.
 
 ### Changed
 
-- **Breaking: requires Node 22.13, 24 or 26.** `engines.node` moves from
-  `>=20` to `^22.13.0 || ^24.0.0 || ^26.0.0`: exactly the Node lines CI runs,
+- **Breaking: requires Node 22.12, 24 or 26.** `engines.node` moves from
+  `>=20` to `^22.12.0 || ^24.0.0 || ^26.0.0`: exactly the Node lines CI runs,
   each from the highest floor any package in the lockfile declares. Node 20 is
   past its end of life; the odd lines and Node 27 and later are not declared
   until CI runs them, and CI checks the range against its matrix and the
