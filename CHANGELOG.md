@@ -11,6 +11,8 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+- **`engines.node` starts at 22.13 on the 22 line**, the lowest release its build and test tools run on.
+
 ### Changed
 
 - `"sideEffects": false`: no module of the package does anything on import (no global, no registration, no font loaded until asked), so a bundler may drop what it does not use.
