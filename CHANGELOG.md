@@ -11,6 +11,10 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+- **An editor's table row can say it moves whole** (`FlowTableRow.cantSplit`, `w:cantSplit`): such a row goes to the next
+  page in one piece; a row taller than a whole page still breaks, since no page could hold it. Absent, the row may
+  split, as Word does.
+
 - **`engines.node` starts at 22.13 on the 22 line**, the lowest release its build and test tools run on.
 
 ### Changed

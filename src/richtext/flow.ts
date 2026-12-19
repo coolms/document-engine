@@ -128,6 +128,11 @@ export interface FlowTableRow {
      */
     readonly heightPx?: number;
     /**
+     * `w:cantSplit` -- the row moves whole to the next page rather than breaking across it. A row taller than a whole
+     * page breaks anyway, since no page could hold it. Absent is false, Word's default: the row may split.
+     */
+    readonly cantSplit?: boolean;
+    /**
      * `w:tblHeader` -- "repeat this row at the top of every page", stated.
      *
      *  Absent falls back to the old rule: a row of header CELLS repeats. That
@@ -361,7 +366,7 @@ function toTable(table: FlowTable, base: FlowStyle, fonts: FontCatalogue): Table
             // gets wrong.
             isHeader: row.repeatHeader
                 ?? (0 < row.cells.length && row.cells.every((cell) => true === cell.isHeader)),
-            cantSplit: false,
+            cantSplit: true === row.cantSplit,
             // A floor, not a fixed height: `heightRule` is left absent, which
             // the layout reads as `atLeast`. An author who sets 40px on a row
             // whose text needs 60 gets 60 -- the same answer Word gives, and the
