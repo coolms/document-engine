@@ -258,6 +258,25 @@ describe('paginateFlow', () => {
             return { rows, columnWidthsPx: [CELL * 10, CELL * 10], at: 1 };
         }
 
+        it('moves a w:cantSplit row whole to the next page, and splits a row that may split, as Word does', () => {
+            // Three one-line rows, then a three-line row on a five-line page: two lines are left for it.
+            const tall = (cantSplit: boolean): FlowTable => ({
+                at: 1,
+                columnWidthsPx: [CELL * 20],
+                rows: [
+                    { cells: [tableCell('a', 1)] }, { cells: [tableCell('b', 11)] }, { cells: [tableCell('c', 21)] },
+                    { cells: [{ blocks: [block(3, 31)] }], ...(cantSplit ? { cantSplit: true } : {}) },
+                ],
+            });
+            const whole = flow([tall(true)]);
+            expect(whole.pages.length).toBe(2);
+            expect(whole.pages[0]!.rows.map((row) => row.rowIndex)).toEqual([0, 1, 2]);
+            expect(whole.pages[1]!.rows.map((row) => row.rowIndex)).toEqual([3]);
+            const split = flow([tall(false)]);
+            expect(split.pages[0]!.rows.map((row) => row.rowIndex)).toEqual([0, 1, 2, 3]);
+            expect(split.pages[1]!.rows.map((row) => row.rowIndex)).toEqual([3]);
+        });
+
         it('lays a table out as rows on the page', () => {
             const { pages } = flow([grid(3)]);
 
