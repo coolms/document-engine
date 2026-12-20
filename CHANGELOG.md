@@ -11,6 +11,8 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+## 0.1.0-alpha.6 (2026-12-20)
+
 - **A flow paragraph carries floating tables** (`FlowBlock.floats`, `FlowFloatingTable`: a .docx's `w:tblpPr`): each is
   laid out as a floating box holding the table, placed from the column, the margin, the page or its paragraph before the
   lines near it are broken, and those lines step aside for it.
