@@ -277,6 +277,33 @@ describe('paginateFlow', () => {
             expect(split.pages[1]!.rows.map((row) => row.rowIndex)).toEqual([3]);
         });
 
+        it('places a floating table apart from the text, and the lines beside it step aside', () => {
+            // A table half the column wide at the margin's left, anchored to a paragraph of short words.
+            const table: FlowTable = { at: 100, columnWidthsPx: [CELL * 10], rows: [{ cells: [tableCell('t', 101)] }] };
+            const words: FlowBlock = {
+                spans: [{ text: Array.from({ length: 12 }, () => 'xxx').join(' '), at: 1 }],
+                at: 1,
+                floats: [{
+                    table,
+                    horizontal: { relativeTo: 'margin', offsetPx: 0 },
+                    vertical: { relativeTo: 'paragraph', offsetPx: 0 },
+                    marginTopPx: 0, marginBottomPx: 0, marginLeftPx: 0, marginRightPx: 0,
+                    widthPx: CELL * 10,
+                    heightPx: LINE * 2,
+                }],
+            };
+            const { pages } = flow([words]);
+            const float = pages[0]!.floats[0];
+            expect(float, 'the table is placed').toBeDefined();
+            expect([float!.xPx, float!.widthPx]).toEqual([PAGE.marginLeftPx, CELL * 10]);
+            expect(float!.rows?.length, 'with its rows').toBe(1);
+            // The two lines beside it start right of it; the lines below it start at the margin again.
+            const lines = pages[0]!.lines;
+            expect(lines[0]!.xPx).toBeGreaterThanOrEqual(PAGE.marginLeftPx + CELL * 10);
+            expect(lines[1]!.xPx).toBeGreaterThanOrEqual(PAGE.marginLeftPx + CELL * 10);
+            expect(lines.at(-1)!.xPx).toBe(PAGE.marginLeftPx);
+        });
+
         it('lays a table out as rows on the page', () => {
             const { pages } = flow([grid(3)]);
 
