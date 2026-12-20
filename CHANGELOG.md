@@ -11,6 +11,8 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+## 0.1.0-alpha.5 (2026-12-19)
+
 - **An editor's table row can say it moves whole** (`FlowTableRow.cantSplit`, `w:cantSplit`): such a row goes to the next
   page in one piece; a row taller than a whole page still breaks, since no page could hold it. Absent, the row may
   split, as Word does.
