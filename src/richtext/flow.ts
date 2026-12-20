@@ -11,6 +11,7 @@ import {
     type Table,
     type TableCell,
 } from '../layout/page-layout.js';
+import type { FloatingBox, FloatPosition } from '../layout/float.js';
 import type { FontCatalogue } from '../word/font-catalogue.js';
 
 /**
@@ -80,6 +81,28 @@ export interface FlowBlock {
     readonly pageBreakBefore?: boolean;
     /** The caller's position for the block's first character. */
     readonly at?: number;
+    /**
+     * Tables anchored to this block and placed apart from the text (a .docx's `w:tblpPr`), which the lines near them
+     * step aside for. Placed on the page the block starts on, before its lines are broken.
+     */
+    readonly floats?: readonly FlowFloatingTable[];
+}
+
+/**
+ * A table placed apart from the text, as a floating table in a .docx: where it sits (from the column, the margin, the
+ * page or its paragraph, by an offset or an alignment), the clear space text keeps from it, and its size as the caller
+ * drew it. Laid out as a floating box holding the table.
+ */
+export interface FlowFloatingTable {
+    readonly table: FlowTable;
+    readonly horizontal: FloatPosition;
+    readonly vertical: FloatPosition;
+    readonly marginTopPx: number;
+    readonly marginBottomPx: number;
+    readonly marginLeftPx: number;
+    readonly marginRightPx: number;
+    readonly widthPx: number;
+    readonly heightPx: number;
 }
 
 /**
@@ -465,7 +488,22 @@ function toParagraph(block: FlowBlock, base: FlowStyle, fonts: FontCatalogue): P
         ...(undefined === style.borders ? {} : { borders: style.borders }),
     };
 
-    return { runs, style: paragraphStyle };
+    const floats = (block.floats ?? []).map((float): FloatingBox => ({
+        horizontal: float.horizontal,
+        vertical: float.vertical,
+        wrap: 'square',
+        marginTopPx: float.marginTopPx,
+        marginBottomPx: float.marginBottomPx,
+        marginLeftPx: float.marginLeftPx,
+        marginRightPx: float.marginRightPx,
+        behindText: false,
+        blocks: [toTable(float.table, base, fonts)],
+        widthPx: float.widthPx,
+        heightPx: float.heightPx,
+        inset: { leftPx: 0, topPx: 0, rightPx: 0, bottomPx: 0 },
+    }));
+
+    return { runs, style: paragraphStyle, ...(0 === floats.length ? {} : { floats }) };
 }
 
 /**

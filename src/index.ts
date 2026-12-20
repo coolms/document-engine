@@ -93,6 +93,7 @@ export { DEFAULT_FLOW_STYLE, isFlowTable, paginateFlow } from './richtext/flow.j
 export type {
     BlockStyle,
     FlowBlock,
+    FlowFloatingTable,
     FlowItem,
     FlowOptions,
     FlowPageStart,
