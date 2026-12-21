@@ -11,6 +11,12 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+### Added
+
+- A flow paragraph takes its tab stops (`tabStops`) and the document's default tab interval (`defaultTabPx`), so an
+  editor laying out its document puts a tab where Word does instead of one tab-width on. `TabStop`, `TabAlign` and
+  `TabLeader` are exported.
+
 ## 0.1.0-alpha.8 (2026-12-21)
 
 - **A floating table stays on its page**: one placed from its paragraph that would run past the foot of the page goes to the next page with its paragraph, and one lifted above its paragraph stops at the top margin instead of rising onto the page before. Pictures keep to their anchor's page as before.

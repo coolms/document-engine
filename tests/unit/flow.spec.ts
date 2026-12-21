@@ -350,6 +350,23 @@ describe('paginateFlow', () => {
             expect(row.yPx, 'below the float').toBeGreaterThanOrEqual(float.exclusion.yPx + float.exclusion.heightPx);
         });
 
+        it('advances a tab to the paragraph stop it is given, and past the last to the default interval', () => {
+            // The dessert file heads its first page "ТЕСТО ДРОЖЖЕВОЕ<tab>ТЕСТО ПЕСОЧНОЕ" with a left stop far across;
+            // the second title starts at the stop, not one space after the first.
+            const tabbed = (style: NonNullable<FlowBlock['style']>): FlowBlock => ({ spans: [{ text: 'ab\tcd', at: 1 }], at: 1, style });
+            const xOfSecond = (style: NonNullable<FlowBlock['style']>): number => {
+                const line = flow([tabbed(style)]).pages[0]!.lines[0]!;
+                // A piece carries its width; where one starts is the sum of the widths before it.
+                const pieces = line.line.pieces;
+                const at = pieces.findIndex((each) => each.text.includes('cd'));
+                return line.xPx + pieces.slice(0, at).reduce((x, each) => x + each.widthPx, 0);
+            };
+            const stop = CELL * 12;
+            expect(xOfSecond({ tabStops: [{ positionPx: stop, align: 'left' }] })).toBeCloseTo(PAGE.marginLeftPx + stop, 0);
+            // No stop given: the default interval, here set to four cells.
+            expect(xOfSecond({ defaultTabPx: CELL * 4 })).toBeCloseTo(PAGE.marginLeftPx + CELL * 4, 0);
+        });
+
         it('lays a table out as rows on the page', () => {
             const { pages } = flow([grid(3)]);
 
@@ -969,7 +986,7 @@ describe('the seam the editor paginates through', () => {
             fontFamily: 0, fontSizePx: 0, bold: 0, italic: 0, lineHeightPx: 0,
             spaceBeforePx: 0, spaceAfterPx: 0, indentLeftPx: 0, indentRightPx: 0,
             indentFirstLinePx: 0, keepLinesTogether: 0, keepWithNext: 0,
-            widowControl: 0, borders: 0,
+            widowControl: 0, tabStops: 0, defaultTabPx: 0, borders: 0,
         } satisfies Record<keyof BlockStyle, number>));
 
         expect(carried.filter((key) => !sayable.has(key))).toEqual([]);

@@ -1,5 +1,5 @@
 import type { BoxBorders } from '../layout/borders.js';
-import type { StyledRun } from '../layout/line-breaker.js';
+import type { StyledRun, TabStop } from '../layout/line-breaker.js';
 import {
     layoutPages,
     type Block,
@@ -61,6 +61,13 @@ export interface BlockStyle {
     readonly keepLinesTogether?: boolean;
     readonly keepWithNext?: boolean;
     readonly widowControl?: boolean;
+    /**
+     * The paragraph's tab stops (`w:tabs`, the style's and its own merged), from its left indent, ascending: where a
+     * tab in its text advances to. A tab past the last stop goes to the next multiple of {@link defaultTabPx}.
+     */
+    readonly tabStops?: readonly TabStop[];
+    /** The document's default tab interval (`w:defaultTabStop`); Word's half inch, 48px, when absent. */
+    readonly defaultTabPx?: number;
     /**
      * `w:pBdr` -- a box round the block, which costs the FLOW room.
      *
@@ -485,6 +492,8 @@ function toParagraph(block: FlowBlock, base: FlowStyle, fonts: FontCatalogue): P
         keepWithNext: style.keepWithNext ?? base.keepWithNext,
         ...(undefined === lineHeightPx ? {} : { lineHeightPx }),
         ...(undefined === style.widowControl ? {} : { widowControl: style.widowControl }),
+        ...(undefined === style.tabStops ? {} : { tabStops: style.tabStops }),
+        ...(undefined === style.defaultTabPx ? {} : { defaultTabPx: style.defaultTabPx }),
         ...(undefined === style.borders ? {} : { borders: style.borders }),
     };
 
