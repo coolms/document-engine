@@ -11,6 +11,8 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+## 0.1.0-alpha.7 (2026-12-21)
+
 - **A table in the flow starts below the floats on its page**: placed after a floating table or picture that text keeps clear of, it begins below it instead of across the column over it, as Word, OnlyOffice and CSS clear place it.
 
 ## 0.1.0-alpha.6 (2026-12-20)
