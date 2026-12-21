@@ -11,6 +11,8 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+## 0.1.0-alpha.9 (2026-12-21)
+
 ### Added
 
 - A flow paragraph takes its tab stops (`tabStops`) and the document's default tab interval (`defaultTabPx`), so an
