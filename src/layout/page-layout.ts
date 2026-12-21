@@ -1449,18 +1449,33 @@ export function layoutPages(
         // Word re-breaks only what carries over, which fills the first column;
         // this leaves that column short. Every line is the width of the column
         // it is drawn in either way, which is the part that has to be true.
-        const startY = cursorY;
+        let startY = cursorY;
 
         // Measured before the floats are placed, because `placeFloat` needs the
         // column and the floats have to be on the page before the lines that
         // wrap around them are broken.
-        const column: LineBox = {
+        const columnHere = (): LineBox => ({
             leftPx: contentLeft() + style.indentLeftPx,
             widthPx: contentWidth() - style.indentLeftPx - style.indentRightPx,
-        };
-        for (const float of paragraph.floats ?? []) {
-            current().floats.push(placeFloat(float, geometry, column, startY));
+        });
+        let column = columnHere();
+        let anchored = (paragraph.floats ?? []).map((float) => placeFloat(float, geometry, column, startY));
+        // A floating TABLE placed from its paragraph that would run past the foot of the page goes to the next page
+        // with its paragraph, as Word and OnlyOffice move it; on a page that is still empty it stays, as there is
+        // nowhere better. A picture keeps to its anchor's page, and floats placed from the page or the margin are
+        // where the file puts them.
+        const runsPast = anchored.some((at, index) => {
+            const float = paragraph.floats![index]!;
+            return 'paragraph' === float.vertical.relativeTo && 'blocks' in float && float.blocks.some(isTable)
+                && at.exclusion.yPx + at.exclusion.heightPx > bottom();
+        });
+        if (runsPast && !isEmpty()) {
+            nextColumn();
+            startY = cursorY;
+            column = columnHere();
+            anchored = (paragraph.floats ?? []).map((float) => placeFloat(float, geometry, column, startY));
         }
+        current().floats.push(...anchored);
 
         let flowed = flowParagraph(paragraph, startY);
         let { lines, lineHeight, metrics, boxOf } = flowed;
@@ -2263,7 +2278,10 @@ function placeFloat(
     const verticalOrigin = 'paragraph' === float.vertical.relativeTo
         ? paragraphTopPx
         : ('page' === float.vertical.relativeTo ? 0 : geometry.marginTopPx);
-    const yPx = verticalOrigin + float.vertical.offsetPx;
+    // A float lifted above its paragraph never rises past the top margin: a paragraph at the head of a page would
+    // otherwise carry its table up across the gap onto the page before (Word and OnlyOffice keep it on the page).
+    const lifted = verticalOrigin + float.vertical.offsetPx;
+    const yPx = 'paragraph' === float.vertical.relativeTo ? Math.max(geometry.marginTopPx, lifted) : lifted;
 
     return {
         ...floatContent(float, xPx, yPx, width),

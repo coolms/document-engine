@@ -304,6 +304,29 @@ describe('paginateFlow', () => {
             expect(lines.at(-1)!.xPx).toBe(PAGE.marginLeftPx);
         });
 
+        it('moves a float that would run past the foot of the page to the next page, with its paragraph', () => {
+            // A five-line page: three one-line paragraphs, then one carrying a float three lines tall. Placed on page
+            // one it would end below the foot; Word and OnlyOffice move it, and its paragraph, to page two.
+            const table: FlowTable = { at: 100, columnWidthsPx: [CELL * 10], rows: [{ cells: [tableCell('t', 101)] }] };
+            const one = (at: number): FlowBlock => ({ spans: [{ text: 'xxx', at }], at });
+            const carrier: FlowBlock = {
+                ...one(40),
+                floats: [{
+                    table,
+                    horizontal: { relativeTo: 'margin', offsetPx: 0 },
+                    vertical: { relativeTo: 'paragraph', offsetPx: 0 },
+                    marginTopPx: 0, marginBottomPx: 0, marginLeftPx: 0, marginRightPx: 0,
+                    widthPx: CELL * 10,
+                    heightPx: LINE * 3,
+                }],
+            };
+            const { pages } = flow([one(10), one(20), one(30), carrier]);
+            expect(pages.length).toBe(2);
+            expect(pages[0]!.floats.length, 'not on page one').toBe(0);
+            expect(pages[1]!.floats.length, 'on page two').toBe(1);
+            expect(pages[1]!.lines[0]!.paragraphIndex, 'with its paragraph').toBe(3);
+        });
+
         it('starts a table in the flow below a float on its page, not beside it', () => {
             // A float four lines tall anchored to a one-line paragraph, then a table in the flow: Word and OnlyOffice
             // put the table below the float, as CSS clear does; beside it its rows would be drawn over the float's.
