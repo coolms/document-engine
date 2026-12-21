@@ -17,7 +17,7 @@ export { GposKerning } from './font/gpos-kerning.js';
 
 // Line breaking and pagination.
 export { breakIntoLines } from './layout/line-breaker.js';
-export type { BreakOptions, FieldKind, Strike, Underline, UnderlineStyle, Line, LinePiece, LineWidth, StyledRun, TabStops } from './layout/line-breaker.js';
+export type { BreakOptions, FieldKind, Strike, Underline, UnderlineStyle, Line, LinePiece, LineWidth, StyledRun, TabAlign, TabLeader, TabStop, TabStops } from './layout/line-breaker.js';
 export { fieldText, hasField, resolveFields } from './layout/fields.js';
 export { formatNumeral } from './text/numerals.js';
 export type { NumeralStyle } from './text/numerals.js';
