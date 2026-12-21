@@ -304,6 +304,29 @@ describe('paginateFlow', () => {
             expect(lines.at(-1)!.xPx).toBe(PAGE.marginLeftPx);
         });
 
+        it('starts a table in the flow below a float on its page, not beside it', () => {
+            // A float four lines tall anchored to a one-line paragraph, then a table in the flow: Word and OnlyOffice
+            // put the table below the float, as CSS clear does; beside it its rows would be drawn over the float's.
+            const table: FlowTable = { at: 100, columnWidthsPx: [CELL * 10], rows: [{ cells: [tableCell('t', 101)] }] };
+            const short: FlowBlock = {
+                spans: [{ text: 'xxx', at: 1 }],
+                at: 1,
+                floats: [{
+                    table,
+                    horizontal: { relativeTo: 'margin', offsetPx: 0 },
+                    vertical: { relativeTo: 'paragraph', offsetPx: 0 },
+                    marginTopPx: 0, marginBottomPx: 0, marginLeftPx: 0, marginRightPx: 0,
+                    widthPx: CELL * 10,
+                    heightPx: LINE * 4,
+                }],
+            };
+            const { pages } = flow([short, grid(1)]);
+            const float = pages[0]!.floats[0]!;
+            const row = pages[0]!.rows.find((r) => r.rowIndex === 0 && !float.rows?.includes(r))!;
+            expect(row, 'the table in the flow is on the page').toBeDefined();
+            expect(row.yPx, 'below the float').toBeGreaterThanOrEqual(float.exclusion.yPx + float.exclusion.heightPx);
+        });
+
         it('lays a table out as rows on the page', () => {
             const { pages } = flow([grid(3)]);
 
