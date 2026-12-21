@@ -1125,6 +1125,13 @@ export function layoutPages(
             newPage();
         }
         cursorY += declared.spaceBeforePx;
+        // A table in the flow does not wrap beside a float: it starts below the floats already on its page that text
+        // keeps clear of (CSS clear, and where Word and OnlyOffice put it). Beside one, its rows would be drawn over the
+        // float while this placed them across the whole column.
+        for (const placed of current().floats) {
+            if (placed.behindText || 'none' === placed.wrap) continue;
+            cursorY = Math.max(cursorY, placed.exclusion.yPx + placed.exclusion.heightPx);
+        }
 
         const { table, offsetPx } = fitTable(declared, contentWidth());
         const { measured, spans, heights } = measureTable(table, measureParagraph);

@@ -11,6 +11,8 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+- **A table in the flow starts below the floats on its page**: placed after a floating table or picture that text keeps clear of, it begins below it instead of across the column over it, as Word, OnlyOffice and CSS clear place it.
+
 ## 0.1.0-alpha.6 (2026-12-20)
 
 - **A flow paragraph carries floating tables** (`FlowBlock.floats`, `FlowFloatingTable`: a .docx's `w:tblpPr`): each is
