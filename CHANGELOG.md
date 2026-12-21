@@ -11,6 +11,8 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+## 0.1.0-alpha.8 (2026-12-21)
+
 - **A floating table stays on its page**: one placed from its paragraph that would run past the foot of the page goes to the next page with its paragraph, and one lifted above its paragraph stops at the top margin instead of rising onto the page before. Pictures keep to their anchor's page as before.
 
 - **dessert.docx in the test set**: a recipe book written by Word, twenty floating tables laid out two to a row (6 pages in Word and OnlyOffice). Its test is kept as a known mismatch: this reader lays it out on 10 pages today.
