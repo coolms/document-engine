@@ -1984,10 +1984,14 @@ class BodyReader {
         const own = numPr?.element('w:numId')?.attribute('w:val') ?? null;
         const fromStyle = this.styles.numbering(styleId);
 
+        if ('0' === own) {
+            // numId 0 is how a paragraph says it is NOT in a list, overriding a style that puts it in one. The indent its
+            // styles state goes with it, also where none of them names a list; its own stays (measured against OnlyOffice
+            // and LibreOffice: twelve paragraphs, the same in both).
+            return { properties: { indentLeftTwips: 0, indentFirstLineTwips: 0 }, marker: null };
+        }
         const numId = own ?? fromStyle?.numId ?? null;
         if (null === numId || '0' === numId) {
-            // numId 0 is how a paragraph says it is NOT in a list, overriding a
-            // style that puts it in one.
             return { properties: {}, marker: null };
         }
 
