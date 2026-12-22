@@ -493,6 +493,34 @@ describe('readWordDocument', () => {
             expect(page!.lines[0]!.heightPx).toBeGreaterThan(0);
         });
 
+        it('makes an empty paragraph as tall as its mark, and a line of text no taller for it', () => {
+            // OnlyOffice: 28pt marks after nothing and after a 12pt line, among plain 12pt lines.
+            const heights = (...marks: string[]): number[] => {
+                const document = read(doc(marks.join('')));
+
+                return layoutPages(document.paragraphs, document.geometry)[0]!.lines.map((line) => line.heightPx);
+            };
+            const text = '<w:r><w:rPr><w:sz w:val="24"/></w:rPr><w:t>H</w:t></w:r>';
+            const big = '<w:pPr><w:rPr><w:sz w:val="56"/></w:rPr></w:pPr>';
+            const [plain, empty, marked, tall] = heights(
+                `<w:p>${text}</w:p>`, `<w:p>${big}</w:p>`, `<w:p>${big}${text}</w:p>`,
+                '<w:p><w:r><w:rPr><w:sz w:val="56"/></w:rPr><w:t>H</w:t></w:r></w:p>',
+            );
+
+            expect(empty).toBe(tall);
+            expect(empty).toBeGreaterThan(2 * plain!);
+            expect(marked).toBe(plain);
+        });
+
+        it('gives an empty paragraph the size of the character style its mark names', () => {
+            const styles = '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                + '<w:style w:type="character" w:styleId="Big"><w:rPr><w:sz w:val="56"/></w:rPr></w:style></w:styles>';
+            const mark = (rPr: string): number => para(read(doc(`<w:p><w:pPr><w:rPr>${rPr}</w:rPr></w:pPr></w:p>`), styles), 0).runs[0]!.sizePx;
+
+            expect(mark('<w:rStyle w:val="Big"/>')).toBe(mark('<w:sz w:val="56"/>'));
+            expect(mark('<w:rStyle w:val="Big"/><w:sz w:val="20"/>')).toBe(mark('<w:sz w:val="20"/>'));
+        });
+
         it('carries bold and italic into the font that gets used', () => {
             const plain = read(doc('<w:p><w:r><w:t>x</w:t></w:r></w:p>'));
             const bold = read(doc('<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>x</w:t></w:r></w:p>'));
@@ -2104,6 +2132,34 @@ describe('readWordDocument', () => {
 
             expect(para(document, 0).marker?.run.text).toBe('\u25cf');
             expect(para(document, 0).style.indentLeftPx).toBe(twipsToPx(720));
+        });
+
+        it('stands a style with a list and an indent where the nearer of the two says', () => {
+            // Ten lines as OnlyOffice drew them: the level says 720 (hanging 360), a style 1440, a paragraph 2160.
+            const num = '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="4"/></w:numPr>';
+            const ind = (left: number): string => `<w:ind w:left="${left}"/>`;
+            const style = (id: string, inner: string, based = ''): string =>
+                `<w:style w:type="paragraph" w:styleId="${id}">${based && `<w:basedOn w:val="${based}"/>`}<w:pPr>${inner}</w:pPr></w:style>`;
+            const styles = `<w:styles ${W}>${style('Ind', ind(1440))}${style('Num', num)}${style('Both', num + ind(1440))}`
+                + `${style('IndOnNum', ind(1440), 'Num')}${style('NumOnInd', num, 'Ind')}</w:styles>`;
+            const cases: [string, string, number][] = [
+                ['', '', 0], ['', num, 720], ['Ind', '', 1440], ['Ind', num, 720], ['Both', '', 1440],
+                ['Num', '', 720], ['IndOnNum', '', 1440], ['NumOnInd', '', 720],
+                ['', num + ind(2160), 2160], ['Both', ind(2160), 2160],
+                // Named by the paragraph too, the level stands over the style's indent again.
+                ['Both', num, 720],
+            ];
+            const document = readWordDocument({
+                documentXml: doc(cases.map(([id, inner]) =>
+                    paragraph('H', `<w:pPr>${id && `<w:pStyle w:val="${id}"/>`}${inner}</w:pPr>`)).join('')),
+                numberingXml: numberingXml(bulletLevel),
+                stylesXml: styles,
+                fonts: FONTS,
+            });
+
+            expect(cases.map((_, index) => para(document, index).style.indentLeftPx)).toEqual(cases.map(([, , left]) => twipsToPx(left)));
+            // The side the style leaves unsaid is still the level's: its marker hangs 360 beside the text.
+            expect(para(document, 4).marker?.offsetPx).toBe(twipsToPx(360));
         });
 
         it('inherits a list DOWN the basedOn chain', () => {

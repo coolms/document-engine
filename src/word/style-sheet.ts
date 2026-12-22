@@ -435,14 +435,21 @@ export class StyleSheet {
         return undefined !== name && null !== name && /^heading [1-9]$/i.test(name.trim());
     }
 
+    /**
+     * `listLevel` is what the level of the list the style itself names states: the style that names the list, and those
+     * based on it, stand over it, and those it is based on stand under it.
+     */
     paragraphProperties(
         styleId: string | null,
         under: ParagraphProperties = {},
+        listLevel: ParagraphProperties = {},
     ): ParagraphProperties {
+        const chain = this.chain(styleId ?? this.defaultParagraphStyleId, this.paragraphStyles);
+        const naming = chain.map((entry) => null !== entry.numbering).lastIndexOf(true);
         let out: ParagraphProperties = { ...this.defaultParagraph, ...under };
-        for (const entry of this.chain(styleId ?? this.defaultParagraphStyleId, this.paragraphStyles)) {
-            out = { ...out, ...entry.paragraph };
-        }
+        chain.forEach((entry, index) => {
+            out = { ...out, ...(index === naming ? listLevel : {}), ...entry.paragraph };
+        });
 
         return out;
     }
