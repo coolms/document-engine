@@ -30,7 +30,7 @@ export type { BorderSide, BorderStyle, BoxBorders, CellPosition } from './layout
 export { baselineOffsetPx, EXACT_BASELINE_RATIO } from './layout/baseline.js';
 export type { BaselineMetrics } from './layout/baseline.js';
 export type { Alignment } from './layout/alignment.js';
-export { DEFAULT_PARAGRAPH_STYLE, DEFAULT_TAB_PX, isTable, layoutPages, layoutSections, stackBlocks } from './layout/page-layout.js';
+export { DEFAULT_PARAGRAPH_STYLE, DEFAULT_TAB_PX, isTable, layoutPages, layoutSections, MIN_LINE_ROOM_PX, stackBlocks } from './layout/page-layout.js';
 export type {
     Block,
     ContentBox,

@@ -184,6 +184,59 @@ export function lineBoxAt(
 }
 
 /**
+ * The least room a line is given between two floats: narrower, it goes below them instead.
+ *
+ * Measured in OnlyOffice, the reference for Word files, with samples of floating tables either side of a line (the
+ * standard states no such room). The room is the one between the floats' clear spaces: with the tables' edges held
+ * still, adding clear space moved the line below. It is a fixed length: 1230 twips or less went below and 1240 or more
+ * beside, the same on an A5 column as on A4, at 9, 12, 20 and 28pt, for tables of equal and of lopsided widths, and
+ * for one word, one long word or many short words. Beside one float and the margin there is no such room (a line went
+ * into 600 twips there), which {@link lineRoomAt} keeps. 1235 twips, the middle of the measured bracket.
+ */
+export const MIN_LINE_ROOM_PX = 1235 / 15;
+
+/** A line's room beside the floats, and how far it was moved down to find it. */
+export interface LineRoom extends LineBox {
+    /** Down from where the line would start to where it is drawn: 0 unless a float left it too little room. */
+    readonly dropPx: number;
+}
+
+/**
+ * The room a line gets, moved below the floats where they leave it less than {@link MIN_LINE_ROOM_PX}: as
+ * {@link lineBoxAt}, but a line that would be squeezed into a narrow gap (or given none, beside a float across the
+ * column) starts below the floats that squeeze it, at the first height where it has its room.
+ */
+export function lineRoomAt(
+    column: LineBox,
+    yPx: number,
+    heightPx: number,
+    floats: readonly PlacedFloat[],
+    minPx = 0,
+): LineRoom {
+    let dropPx = 0;
+    // Each step clears at least one float, so this ends within as many steps as there are floats.
+    for (let step = 0; step <= floats.length; step++) {
+        const at = yPx + dropPx;
+        const box = lineBoxAt(column, at, heightPx, floats);
+        // The least room counts only BETWEEN two floats: beside one float and the margin a line takes whatever room
+        // there is (OnlyOffice put a heading into 56px between a table and the margin, breaking its word).
+        const between = box.leftPx > column.leftPx && box.leftPx + box.widthPx < column.leftPx + column.widthPx;
+        if ((box.widthPx > 0 && !between) || box.widthPx >= Math.min(minPx, column.widthPx)
+            || box.widthPx === column.widthPx || (0 === minPx && box.widthPx > 0)) {
+            return { ...box, dropPx };
+        }
+        const blocking = floats.filter((f) => 'none' !== f.wrap && overlapsVertically(f.exclusion, at, heightPx));
+        if (0 === blocking.length) {
+            return { ...box, dropPx };
+        }
+        // Down to the first float's foot, then look again: another may still be beside the line there.
+        dropPx = Math.min(...blocking.map((f) => f.exclusion.yPx + f.exclusion.heightPx)) - yPx;
+    }
+
+    return { ...lineBoxAt(column, yPx + dropPx, heightPx, floats), dropPx };
+}
+
+/**
  * Whether a line of this height starting here meets the float's exclusion.
  *
  * Half-open at both ends: a line whose top is exactly the float's bottom is
