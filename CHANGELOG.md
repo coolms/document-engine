@@ -11,6 +11,8 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+## 0.1.0-alpha.11 (2026-12-22)
+
 ### Added
 
 - **A drawing operation says where it is cut** (`footPx`, `DrawnInside`): the foot of a table cell that holds more than
