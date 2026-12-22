@@ -27,6 +27,7 @@ import {
 } from '../layout/image.js';
 import { advanceOf, type FieldKind, type RubyGloss, type StyledRun }
     from '../layout/line-breaker.js';
+import { lineSpacingPx, naturalLineHeightOf } from '../layout/line-spacing.js';
 import { SOFT_HYPHEN } from '../layout/break-opportunities.js';
 import { DEFAULT_TAB_PX, isTable, stackBlocks } from '../layout/page-layout.js';
 import type {
@@ -3341,47 +3342,14 @@ class BodyReader {
     }
 }
 
-/**
- * Turn `w:spacing` into one exact line height.
- *
- * Word has three modes and they are not interchangeable. `auto` is a MULTIPLE
- * of single spacing expressed in 240ths, so 360 is 1.5 lines; `exact` is a
- * fixed height that clips tall text; `atLeast` is a floor. Resolving all three
- * to a number here keeps the layout model to a single concept.
- */
+/** A paragraph's `w:spacing` line as one height, or null where it states none; a missing rule is `auto`, as in Word. */
 function resolveLineHeight(properties: ParagraphProperties, runs: readonly StyledRun[]): number | null {
-    const line = properties.lineTwips;
-    if (undefined === line) {
+    const { lineTwips, lineRule } = properties;
+    if (undefined === lineTwips) {
         return null;
     }
 
-    const natural = naturalLineHeightOf(runs);
-
-    // Word treats a missing lineRule as "auto".
-    switch (properties.lineRule ?? 'auto') {
-        case 'exact':
-            return twipsToPx(line);
-        case 'atLeast':
-            return Math.max(natural, twipsToPx(line));
-        default:
-            return (natural * line) / 240;
-    }
-}
-
-/**
- * Single spacing for these runs: the tallest natural line height among them.
- *
- * Shared by the two places that need it -- resolving a paragraph's own
- * `w:spacing`, and re-resolving that same spacing against a section's grid --
- * so the second cannot drift from the first.
- */
-function naturalLineHeightOf(runs: readonly StyledRun[]): number {
-    let natural = 0;
-    for (const run of runs) {
-        natural = Math.max(natural, run.font.naturalLineHeight(run.sizePx));
-    }
-
-    return natural;
+    return lineSpacingPx({ twips: lineTwips, rule: 'exact' === lineRule || 'atLeast' === lineRule ? lineRule : 'auto' }, runs);
 }
 
 /**

@@ -1,5 +1,6 @@
 import type { BoxBorders } from '../layout/borders.js';
 import type { StyledRun, TabStop } from '../layout/line-breaker.js';
+import { lineSpacingPx, type LineSpacing } from '../layout/line-spacing.js';
 import {
     layoutPages,
     type Block,
@@ -53,6 +54,12 @@ export interface BlockStyle {
     readonly bold?: boolean;
     readonly italic?: boolean;
     readonly lineHeightPx?: number;
+    /**
+     * `w:spacing/@w:line`, as a file states it. A multiple is taken of the block's own FONT line, which an editor
+     * cannot work out from its CSS: `line-height: 1` is the font's size, and single spacing is taller than that.
+     * A height stated in px ({@link lineHeightPx}) wins over it.
+     */
+    readonly lineSpacing?: LineSpacing;
     readonly spaceBeforePx?: number;
     readonly spaceAfterPx?: number;
     readonly indentLeftPx?: number;
@@ -489,7 +496,10 @@ function toParagraph(block: FlowBlock, base: FlowStyle, fonts: FontCatalogue): P
         });
     }
 
-    const lineHeightPx = style.lineHeightPx ?? base.lineHeightPx;
+    const spacing = undefined === style.lineHeightPx ? style.lineSpacing : undefined;
+    const lineHeightPx = undefined === spacing
+        ? style.lineHeightPx ?? base.lineHeightPx
+        : lineSpacingPx(spacing, runs);
     const paragraphStyle: ParagraphStyle = {
         spaceBeforePx: style.spaceBeforePx ?? base.spaceBeforePx,
         spaceAfterPx: style.spaceAfterPx ?? base.spaceAfterPx,
@@ -500,6 +510,7 @@ function toParagraph(block: FlowBlock, base: FlowStyle, fonts: FontCatalogue): P
         keepLinesTogether: style.keepLinesTogether ?? base.keepLinesTogether,
         keepWithNext: style.keepWithNext ?? base.keepWithNext,
         ...(undefined === lineHeightPx ? {} : { lineHeightPx }),
+        ...(undefined === spacing ? {} : { lineRule: spacing.rule }),
         ...(undefined === style.widowControl ? {} : { widowControl: style.widowControl }),
         ...(undefined === style.tabStops ? {} : { tabStops: style.tabStops }),
         ...(undefined === style.defaultTabPx ? {} : { defaultTabPx: style.defaultTabPx }),
