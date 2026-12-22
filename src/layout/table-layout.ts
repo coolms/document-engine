@@ -882,6 +882,8 @@ export interface LineMetrics {
     readonly heightPx: number;
     /** How far below the box's top the baseline sits. */
     readonly baselinePx: number;
+    /** Of `heightPx`, how much is room above the line a float left too narrow (the line went below it). */
+    readonly dropPx?: number;
 }
 
 /** How a caller breaks one paragraph into lines at a given width. */
