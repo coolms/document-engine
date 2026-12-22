@@ -262,12 +262,21 @@ export interface FlowPageStart {
     readonly rowIndex?: number;
 }
 
+/** A line moved down because two floats left it less than the least room: where it starts and how far it went. */
+export interface FlowLineDrop {
+    /** The caller's coordinate of the line's first character. */
+    readonly at: number;
+    readonly heightPx: number;
+}
+
 export interface FlowPagination {
     readonly pages: Page[];
     /** The layout blocks the flow was turned into -- paragraphs and tables. */
     readonly paragraphs: Block[];
     /** Where each page after the first begins. Its length is `pages.length - 1`. */
     readonly pageStarts: readonly FlowPageStart[];
+    /** The lines moved down to clear two floats, in order; none unless the least room is given. */
+    readonly lineDrops: readonly FlowLineDrop[];
 }
 
 export interface FlowOptions {
@@ -346,7 +355,16 @@ export function paginateFlow(
         });
     }
 
-    return { pages, paragraphs, pageStarts };
+    const lineDrops: FlowLineDrop[] = [];
+    for (const { dropPx, paragraphIndex, line } of pages.flatMap((page) => page.lines)) {
+        const block = undefined === dropPx ? undefined : items[paragraphIndex];
+        const at = undefined === block || isFlowTable(block) ? null : positionAt(block, line.startsAt);
+        if (null !== at && undefined !== dropPx) {
+            lineDrops.push({ at, heightPx: dropPx });
+        }
+    }
+
+    return { pages, paragraphs, pageStarts, lineDrops };
 }
 
 /**

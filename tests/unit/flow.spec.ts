@@ -410,6 +410,13 @@ describe('paginateFlow', () => {
                 expect(lineOf(wide, 0).dropPx ?? 0).toBe(0);
             });
 
+            it('says which lines went down, where each starts and how far, and nothing when none did', () => {
+                const { pages, lineDrops } = flow([pair(1230), after(20)], false, MIN_LINE_ROOM_PX);
+                expect(lineDrops).toEqual([{ at: 1, heightPx: lineOf(pages, 0).dropPx }]);
+                expect(flow([pair(1240), after(20)], false, MIN_LINE_ROOM_PX).lineDrops).toEqual([]);
+                expect(flow([pair(1230), after(20)]).lineDrops).toEqual([]);
+            });
+
             it('gives a line any room beside ONE float and the margin, however narrow', () => {
                 const pages = flow([one(600), after(20)], false, MIN_LINE_ROOM_PX).pages;
                 expect(below(pages), '600 twips to the margin: beside').toBe(false);
