@@ -96,6 +96,7 @@ export type {
     FlowBlock,
     FlowFloatingTable,
     FlowItem,
+    FlowLineDrop,
     FlowOptions,
     FlowPageStart,
     FlowPagination,
