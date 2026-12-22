@@ -98,6 +98,6 @@ each font came from: Liberation,
 Carlito and Caladea were extracted from the `gotenberg/gotenberg:8` image
 (Debian packages `fonts-liberation`, `fonts-crosextra-carlito`,
 `fonts-crosextra-caladea`), and Gelasio came from the designer's own repository
-under OFL-1.1. They are vendored rather than installed because the browser and
+under the same licence. They are vendored rather than installed because the browser and
 the renderer must shape text from the same bytes or the page boundaries
 diverge.
