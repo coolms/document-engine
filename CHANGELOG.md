@@ -21,6 +21,8 @@ predate this file would be a worse record than not having them.
 - **A row of an exact height stays as it is under a merged cell**: the last row a merged cell covers grew to the cell's
   text whatever its rule. It keeps its height now, no other row grows in its place, and the cell is cut at the foot, as
   OnlyOffice prints it. Text that crossed the foot of any exact row was drawn over what follows the table.
+- **A paragraph that says it is in no list** (`w:numId` 0) **starts at the margin**, whatever indent its styles state,
+  and keeps its own. It stood at its style's indent, as if only the marker had gone.
 - **An empty paragraph is as tall as its mark** (`w:pPr/w:rPr`) in a Word file, as OnlyOffice draws it; it had
   the height of its style's text. A line with text takes nothing from the mark.
 - **A style that states both a list and an indent keeps its own indent**, and so does one based on it: the list level's
