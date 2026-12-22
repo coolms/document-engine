@@ -301,6 +301,20 @@ describe('paginateFlow', () => {
             return { rows, columnWidthsPx: [CELL * 10, CELL * 10], at: 1 };
         }
 
+        it('keeps an exact row at its height whatever it holds, and grows a row that states a floor', () => {
+            const heights = (rule: object): number[] => paginateFlow([{
+                columnWidthsPx: [CELL * 20],
+                rows: [
+                    { cells: [{ blocks: [{ spans: [{ text: 'one', at: 3 }], at: 3 }, { spans: [{ text: 'two', at: 8 }], at: 8 }] }], heightPx: 20, ...rule },
+                    { cells: [{ blocks: [{ spans: [{ text: 'x', at: 15 }], at: 15 }] }] },
+                ],
+            }], PAGE, { fonts: FONTS, base: { fontFamily: 'Courier New', fontSizePx: 16 } }).pages[0]!.rows!.map((row) => row.heightPx);
+            const [grown, below] = heights({}) as [number, number];
+            expect(grown).toBeGreaterThan(30);
+            expect(heights({ heightRule: 'atLeast' })).toEqual([grown, below]);
+            expect(heights({ heightRule: 'exact' })).toEqual([20, below]);
+        });
+
         it('moves a w:cantSplit row whole to the next page, and splits a row that may split, as Word does', () => {
             // Three one-line rows, then a three-line row on a five-line page: two lines are left for it.
             const tall = (cantSplit: boolean): FlowTable => ({
