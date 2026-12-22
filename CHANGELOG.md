@@ -16,6 +16,8 @@ predate this file would be a worse record than not having them.
 ### Added
 
 - **No line in a narrow strip between two floating tables, as Word files are laid out** (`minLineRoomPx`, `MIN_LINE_ROOM_PX`, `lineRoomAt`): a line that two floats would leave less than 1235 twips between their clear spaces goes below them, and the paragraph says how far it dropped (`dropPx` on the line). Measured in OnlyOffice: the room is between the floats' clear spaces and a fixed length (1230 twips below, 1240 beside, the same on A4 and A5, at any font size, for any table widths and any text); beside one float and the margin a line takes any room. Off unless the caller passes `minLineRoomPx`, so a caller that draws its lines another way is unchanged.
+- **A flow row says whether its height is exact** (`FlowTableRow.heightRule`): `exact` keeps the row at it whatever its
+  cells hold, as Word does; without it the height is a floor, as before.
 - **The flow says which lines it moved below two floats** (`FlowPagination.lineDrops`, `FlowLineDrop`): where each
   starts, in the caller's positions, and how far down it went, so an editor can draw the same room.
 - **A flow paragraph states its line spacing as a Word file does** (`BlockStyle.lineSpacing`, `LineSpacing`): `auto` is

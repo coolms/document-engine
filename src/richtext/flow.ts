@@ -12,6 +12,7 @@ import {
     type Table,
     type TableCell,
 } from '../layout/page-layout.js';
+import type { RowHeightRule } from '../layout/table-layout.js';
 import type { FloatingBox, FloatPosition } from '../layout/float.js';
 import type { FontCatalogue } from '../word/font-catalogue.js';
 
@@ -164,6 +165,8 @@ export interface FlowTableRow {
      * could reach it.
      */
     readonly heightPx?: number;
+    /** `w:hRule` beside the height: `exact` keeps the row at it whatever its cells hold. Absent is a floor. */
+    readonly heightRule?: RowHeightRule;
     /**
      * `w:cantSplit` -- the row moves whole to the next page rather than breaking across it. A row taller than a whole
      * page breaks anyway, since no page could hold it. Absent is false, Word's default: the row may split.
@@ -431,11 +434,9 @@ function toTable(table: FlowTable, base: FlowStyle, fonts: FontCatalogue): Table
             isHeader: row.repeatHeader
                 ?? (0 < row.cells.length && row.cells.every((cell) => true === cell.isHeader)),
             cantSplit: true === row.cantSplit,
-            // A floor, not a fixed height: `heightRule` is left absent, which
-            // the layout reads as `atLeast`. An author who sets 40px on a row
-            // whose text needs 60 gets 60 -- the same answer Word gives, and the
-            // only one that cannot hide their content.
+            // A floor unless the row says its height is exact.
             ...(undefined === row.heightPx ? {} : { heightPx: row.heightPx }),
+            ...(undefined === row.heightRule ? {} : { heightRule: row.heightRule }),
         };
     });
 
