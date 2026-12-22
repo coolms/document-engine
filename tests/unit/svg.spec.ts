@@ -234,6 +234,30 @@ describe('a run turned on its side', () => {
     });
 });
 
+describe('a cut at the foot of a cell', () => {
+    const op = (text: string, footPx?: number): TextOp => ({
+        kind: 'text', text, xPx: 10, yPx: 30, font: MONO, sizePx: 16, ...(undefined === footPx ? {} : { footPx }),
+    });
+    const root = (...ops: TextOp[]) => XmlDocument.parse(
+        serialise({ widthPx: 400, heightPx: 200, pageNumber: 1, ops }, { backgroundColor: null }),
+    ).root;
+
+    it('is an inner viewport that ends there, in the page\u2019s own coordinates', () => {
+        const page = root(op('before'), op('cut', 35), op('too', 35), op('other', 60), op('after'));
+        const inner = page.elements('svg');
+
+        expect(inner.map((each) => [each.attribute('width'), each.attribute('height'), each.attribute('overflow')]))
+            .toEqual([['400', '35', 'hidden'], ['400', '60', 'hidden']]);
+        expect(inner.map((each) => each.elements('text').map((text) => text.text))).toEqual([['cut', 'too'], ['other']]);
+        expect(page.elements('text').map((text) => text.text)).toEqual(['before', 'after']);
+        expect(inner[0]!.elements('text')[0]!.attribute('y')).toBe('30');
+    });
+
+    it('is closed at the page\u2019s end', () => {
+        expect(root(op('cut', 35)).elements('svg')).toHaveLength(1);
+    });
+});
+
 describe('what reaches the SVG', () => {
     // Every slice of this arc verified the engine's own model and its draw
     // operations. None checked the LAST hop -- the SVG the preview and the

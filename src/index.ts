@@ -130,6 +130,6 @@ export type { OpenedWordFile } from './word/word-package.js';
 
 // Drawing.
 export { renderPage } from './render/display-list.js';
-export type { DrawOp, ImageOp, LineOp, RectOp, RenderedPage, TextOp } from './render/display-list.js';
+export type { DrawnInside, DrawOp, ImageOp, LineOp, RectOp, RenderedPage, TextOp } from './render/display-list.js';
 export { renderPageToSvg, serialise } from './render/svg.js';
 export type { SvgOptions } from './render/svg.js';
