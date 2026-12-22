@@ -228,6 +228,47 @@ describe('paginateFlow', () => {
             expect(paragraph.runs[0]!.font).not.toBe(paragraph.runs[1]!.font);
         });
 
+        describe('line spacing, stated as a file states it', () => {
+            const NATURAL = MONO.naturalLineHeight(16);
+            const heightOf = (style: BlockStyle, spans: FlowBlock['spans'] = [{ text: 'x', at: 1 }]): number =>
+                paginateFlow([{ spans, at: 1, style }], PAGE, {
+                    fonts: FONTS, base: { fontFamily: 'Courier New', fontSizePx: 16 },
+                }).pages[0]!.lines[0]!.heightPx;
+
+            it('takes a multiple of the font\'s own line, not of its size', () => {
+                expect(heightOf({ lineSpacing: { twips: 240, rule: 'auto' } })).toBeCloseTo(NATURAL, 9);
+                expect(heightOf({ lineSpacing: { twips: 278, rule: 'auto' } })).toBeCloseTo(NATURAL * 278 / 240, 9);
+                // The size alone would be shorter than single spacing, which no word processor prints.
+                expect(NATURAL).toBeGreaterThan(16);
+            });
+
+            it('keeps an exact height, and a least height only where the font needs less', () => {
+                expect(heightOf({ lineSpacing: { twips: 150, rule: 'exact' } })).toBeCloseTo(10, 9);
+                expect(heightOf({ lineSpacing: { twips: 600, rule: 'atLeast' } })).toBeCloseTo(40, 9);
+                expect(heightOf({ lineSpacing: { twips: 15, rule: 'atLeast' } })).toBeCloseTo(NATURAL, 9);
+            });
+
+            it('measures the multiple on the tallest run of the block', () => {
+                const tall = MONO.naturalLineHeight(32);
+                expect(heightOf({ lineSpacing: { twips: 360, rule: 'auto' } }, [
+                    { text: 'x', at: 1 }, { text: 'X', at: 2, fontSizePx: 32 },
+                ])).toBeCloseTo(tall * 1.5, 9);
+            });
+
+            it('gives way to a height the block states in pixels', () => {
+                expect(heightOf({ lineHeightPx: 50, lineSpacing: { twips: 240, rule: 'auto' } })).toBeCloseTo(50, 9);
+            });
+
+            it('reaches a paragraph inside a table cell', () => {
+                const row = (style: BlockStyle): number => paginateFlow([{
+                    columnWidthsPx: [CELL * 20],
+                    rows: [{ cells: [{ blocks: [{ spans: [{ text: 'x', at: 3 }], at: 3, style }] }] }],
+                }], PAGE, { fonts: FONTS, base: { fontFamily: 'Courier New', fontSizePx: 16 } })
+                    .pages[0]!.rows![0]!.heightPx;
+                expect(row({ lineSpacing: { twips: 480, rule: 'auto' } }) - row({})).toBeCloseTo(NATURAL, 6);
+            });
+        });
+
         it('takes paragraph spacing into account when filling a page', () => {
             // Spacing is page-filling content: ignoring it fits more lines on a
             // page than the document will.
@@ -851,6 +892,8 @@ describe('the seam the editor paginates through', () => {
         spaceBeforePx: 'carried',
         spaceAfterPx: 'carried',
         lineHeightPx: 'carried',
+        // Said as `lineSpacing`, the file's own number and rule together.
+        lineRule: 'carried',
         indentLeftPx: 'carried',
         indentRightPx: 'carried',
         indentFirstLinePx: 'carried',
@@ -879,7 +922,6 @@ describe('the seam the editor paginates through', () => {
 
         // These move ink WITHIN a line the editor has already drawn itself.
         alignment: 'drawn by the editor',
-        lineRule: 'drawn by the editor',
         tabStops: 'drawn by the editor',
         decimalSymbol: 'drawn by the editor',
         defaultTabPx: 'drawn by the editor',
@@ -1035,12 +1077,12 @@ describe('the seam the editor paginates through', () => {
             .filter(([, kind]) => 'carried' === kind)
             .map(([key]) => key)
             .filter((key) => 'pageBreakBefore' !== key);
-        const sayable = new Set(Object.keys({
+        const sayable = new Set(['lineRule', ...Object.keys({
             fontFamily: 0, fontSizePx: 0, bold: 0, italic: 0, lineHeightPx: 0,
             spaceBeforePx: 0, spaceAfterPx: 0, indentLeftPx: 0, indentRightPx: 0,
             indentFirstLinePx: 0, keepLinesTogether: 0, keepWithNext: 0,
-            widowControl: 0, tabStops: 0, defaultTabPx: 0, borders: 0,
-        } satisfies Record<keyof BlockStyle, number>));
+            widowControl: 0, tabStops: 0, defaultTabPx: 0, borders: 0, lineSpacing: 0,
+        } satisfies Record<keyof BlockStyle, number>)]);
 
         expect(carried.filter((key) => !sayable.has(key))).toEqual([]);
     });
