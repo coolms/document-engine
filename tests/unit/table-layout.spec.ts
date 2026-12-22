@@ -665,6 +665,31 @@ describe('vertically merged cells', () => {
             expect(first!.cells[0]!.heightPx).toBe(LINE * 5);
         });
 
+        it('leaves the last row alone when its height is exact, and grows no other row for it', () => {
+            const six = { ...stack('t1', 't2', 't3', 't4', 't5', 't6'), verticalMerge: 'restart' as const };
+            const exact = { heightPx: LINE, heightRule: 'exact' as const };
+            const heights = (...rules: Partial<TableRow>[]): number[] => rowsOf(
+                ...rules.map((rule, index) => ({ ...row([0 === index ? six : swallowed(), cell('x')]), ...rule })),
+            ).map((placedRow) => placedRow.heightPx);
+
+            expect(heights({}, exact)).toEqual([LINE, LINE]);
+            expect(heights(exact, {}, exact)).toEqual([LINE, LINE, LINE]);
+            // ...while an exact row higher up takes nothing from the last one, which may grow.
+            expect(heights(exact, {})).toEqual([LINE, LINE * 5]);
+            // A rule without a height states nothing.
+            expect(heights({}, { heightRule: 'exact' })).toEqual([LINE, LINE * 5]);
+        });
+
+        it('keeps the merged lines that start above the foot of an exact span', () => {
+            const placed = rowsOf(
+                row([{ ...stack('t1', 't2', 't3', 't4'), verticalMerge: 'restart' }, cell('a')]),
+                { ...row([swallowed(), cell('b')]), heightPx: LINE + 1, heightRule: 'exact' },
+            );
+
+            expect(placed[0]!.cells[0]!.heightPx).toBe(LINE * 2 + 1);
+            expect(placed[0]!.cells[0]!.lines.map((line) => line.line.pieces[0]!.text)).toEqual(['t1', 't2', 't3']);
+        });
+
         it('ignores what a swallowed cell says', () => {
             // Word's rule, and LibreOffice drew none of it.
             const placed = rowsOf(

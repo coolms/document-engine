@@ -765,6 +765,72 @@ describe('a vertically merged cell', () => {
     });
 });
 
+describe('a cell that holds more than its exact row has room for', () => {
+    const cellOf = (paragraphs: Paragraph[]) => ({ paragraphs, gridSpan: 1 });
+    const tableOf = (rows: object[]) => ({
+        rows, columnWidthsPx: [CELL * 5, CELL * 5], cellMarginLeftPx: 0, cellMarginRightPx: 0, cellMarginTopPx: 0,
+        cellMarginBottomPx: 0, spaceBeforePx: 0, spaceAfterPx: 0, pageBreakBefore: false,
+    }) as never;
+    const opsOf = (row: object) => textOps(renderPage(layoutPages([
+        tableOf([{ cells: [cellOf([para('a'), para('b')]), cellOf([para('c')])], isHeader: false, cantSplit: false, ...row }]),
+        para('after'),
+    ], PAGE)[0]!).ops);
+
+    it('is cut at its foot, and nothing beside or after it is', () => {
+        const drawn = opsOf({ heightPx: LINE + 5, heightRule: 'exact' });
+
+        expect(drawn.map((op) => [op.text, op.footPx])).toEqual([
+            ['a', PAGE.marginTopPx + LINE + 5], ['b', PAGE.marginTopPx + LINE + 5], ['c', undefined], ['after', undefined],
+        ]);
+    });
+
+    it('is not cut where the row grows to its text', () => {
+        expect(opsOf({ heightPx: LINE + 5 }).map((op) => op.footPx)).toEqual([undefined, undefined, undefined, undefined]);
+        expect(opsOf({ heightPx: LINE * 2, heightRule: 'exact' }).map((op) => op.footPx))
+            .toEqual([undefined, undefined, undefined, undefined]);
+    });
+
+    it('leaves alone what stands before it in the row, and a turned cell, whose lines stack across', () => {
+        const rows = (first: object) => [{
+            cells: [{ ...cellOf([para('a')]), ...first }, cellOf([para('b'), para('c')])],
+            isHeader: false, cantSplit: false, heightPx: LINE + 5, heightRule: 'exact',
+        }];
+        const feet = (first: object) => textOps(renderPage(layoutPages([tableOf(rows(first))], PAGE)[0]!).ops)
+            .map((op) => [op.text, op.footPx]);
+        const foot = PAGE.marginTopPx + LINE + 5;
+
+        expect(feet({})).toEqual([['a', undefined], ['b', foot], ['c', foot]]);
+        // Three short lines side by side, each run up the row: none of them is out of its height.
+        const turned = feet({ paragraphs: [para('x'), para('y'), para('z')], textDirection: 'btLr' });
+        expect(turned.filter(([text]) => 'xyz'.includes(text as string)).map(([, at]) => at)).toEqual([undefined, undefined, undefined]);
+    });
+
+    it('cuts the frame of a paragraph that hangs out, though its line does not', () => {
+        const bottom: BorderSide = { widthPx: 2, style: 'single' as BorderStyle, colorHex: '#000000', spacePx: 6 } as BorderSide;
+        const [page] = layoutPages([tableOf([{
+            cells: [cellOf([para('a', { borders: { bottom } })])], isHeader: false, cantSplit: false, heightPx: LINE + 2, heightRule: 'exact',
+        }])], PAGE);
+
+        expect(renderPage(page!).ops.map((op) => [op.kind, op.footPx])).toEqual([
+            ['line', PAGE.marginTopPx + LINE + 2], ['text', PAGE.marginTopPx + LINE + 2],
+        ]);
+    });
+
+    it('cuts a table inside it at the nearer foot', () => {
+        const inner = tableOf([
+            { cells: [cellOf([para('in'), para('ner')])], isHeader: false, cantSplit: false, heightPx: LINE + 2, heightRule: 'exact' },
+            { cells: [cellOf([para('low')])], isHeader: false, cantSplit: false },
+        ]);
+        const [page] = layoutPages([tableOf([{
+            cells: [cellOf([inner])], isHeader: false, cantSplit: false, heightPx: LINE + 8, heightRule: 'exact',
+        }])], PAGE);
+        const feet = new Map(textOps(renderPage(page!).ops).map((op) => [op.text, op.footPx]));
+
+        expect(feet.get('in')).toBe(PAGE.marginTopPx + LINE + 2);
+        expect(feet.get('low')).toBe(PAGE.marginTopPx + LINE + 8);
+    });
+});
+
 describe('a table in a header', () => {
     it('is drawn, not only measured', () => {
         // The header reserves room for it either way, so a painter that

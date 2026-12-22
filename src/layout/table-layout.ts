@@ -758,6 +758,11 @@ export function measureRow(
     return { heightPx: rowHeight(row, contentPx), cells };
 }
 
+/** Whether a row keeps the height it states whatever its cells hold. */
+function isExact(row: TableRow | undefined): boolean {
+    return undefined !== row?.heightPx && 'exact' === row.heightRule;
+}
+
 /** A row's own height, once its cells have been measured. */
 function rowHeight(row: TableRow, contentPx: number): number {
     const asked = row.heightPx;
@@ -778,6 +783,9 @@ function rowHeight(row: TableRow, contentPx: number): number {
  * heights, and where the merged content is taller than all of them together the
  * shortfall lands on the LAST row of the span. Five lines merged across two
  * one-line rows left the first at one line and grew the second to four.
+ *
+ * Unless that last row's height is `exact`: measured in OnlyOffice, it stays as it is, no other row of the span grows in
+ * its place, and the merged cell is cut at the span's foot.
  */
 export function resolveTableGeometry(
     table: Table,
@@ -817,7 +825,7 @@ export function resolveTableGeometry(
         const needs = measured[merge.row]?.cells[merge.cell]?.heightPx ?? 0;
         const last = merge.row + merge.span - 1;
         const shortfall = needs - spanned(merge.row, merge.span);
-        if (shortfall > 0) {
+        if (shortfall > 0 && !isExact(table.rows[last])) {
             heights[last] = (heights[last] ?? 0) + shortfall;
         }
     }

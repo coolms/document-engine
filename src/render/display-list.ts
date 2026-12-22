@@ -30,7 +30,17 @@ import { translateLine, translateRow } from '../layout/table-layout.js';
  * something cannot be drawn from the page alone, the layout is missing it.
  */
 
-export interface TextOp {
+/** What every operation may say, whatever it draws. */
+export interface DrawnInside {
+    /**
+     * Nothing of this operation is drawn below here: the foot of a cell that holds more than its row has room for, which
+     * only a row of an `exact` height can. Measured in OnlyOffice: the glyphs that cross the foot are cut there, where
+     * they would otherwise stand over the text after the table.
+     */
+    readonly footPx?: number;
+}
+
+export interface TextOp extends DrawnInside {
     readonly kind: 'text';
     readonly xPx: number;
     /** The BASELINE, not the top of the line. */
@@ -63,7 +73,7 @@ export interface TextOp {
 }
 
 /** A filled rectangle -- cell shading, and the paper itself. */
-export interface RectOp {
+export interface RectOp extends DrawnInside {
     readonly kind: 'rect';
     readonly xPx: number;
     readonly yPx: number;
@@ -79,7 +89,7 @@ export interface RectOp {
  * a cap: two edges meeting at a corner want to be strokes, and a renderer that
  * received rectangles would have to reconstruct that.
  */
-export interface LineOp {
+export interface LineOp extends DrawnInside {
     readonly kind: 'line';
     readonly x1Px: number;
     readonly y1Px: number;
@@ -97,7 +107,7 @@ export interface LineOp {
  * the layout knows it by its baseline -- converting once here beats every
  * consumer subtracting the height and one of them forgetting.
  */
-export interface ImageOp {
+export interface ImageOp extends DrawnInside {
     readonly kind: 'image';
     readonly xPx: number;
     readonly yPx: number;
@@ -264,6 +274,7 @@ function pushRows(ops: DrawOp[], rows: readonly PlacedRow[]): void {
     });
     for (const row of rows) {
         for (const cell of row.cells) {
+            const from = ops.length;
             // The cell's own paragraph boxes, under its text the same way
             // the page's are under the body's.
             for (const box of cell.paragraphBorders) {
@@ -277,7 +288,33 @@ function pushRows(ops: DrawOp[], rows: readonly PlacedRow[]): void {
                 }
             }
             pushRows(ops, cell.rows);
+            cutAtFoot(ops, from, row, cell);
         }
+    }
+}
+
+/** How far past its box a cell's content may stand before it counts: less than this is arithmetic, not text. */
+const FOOT_TOLERANCE_PX = 0.01;
+
+/**
+ * Say of everything a cell drew, from `from` on, that it ends at the cell's foot, where the cell holds more than that.
+ *
+ * A turned cell's lines run along the row and stack across it, so what they run out of is not the height.
+ */
+function cutAtFoot(ops: DrawOp[], from: number, row: PlacedRow, cell: PlacedRow['cells'][number]): void {
+    const footPx = row.yPx + cell.heightPx;
+    const deepest = Math.max(
+        ...cell.lines.map((line) => line.yPx + line.heightPx),
+        ...cell.rows.map((nested) => nested.yPx + nested.heightPx),
+        ...cell.paragraphBorders.map((box) => box.bottomPx),
+    );
+    if (undefined !== cell.turn || deepest <= footPx + FOOT_TOLERANCE_PX) {
+        return;
+    }
+
+    for (let index = from; index < ops.length; index++) {
+        const op = ops[index]!;
+        ops[index] = { ...op, footPx: Math.min(op.footPx ?? footPx, footPx) };
     }
 }
 

@@ -63,7 +63,24 @@ export function serialise(rendered: RenderedPage, options: SvgOptions = {}): str
         );
     }
 
+    // Operations cut at the same foot share one inner viewport from the page's top down to it: it clips by itself, keeps
+    // the page's own coordinates, and needs no id, which two pages inlined in one document would share.
+    let footPx: number | undefined;
+    const cutAt = (next: number | undefined): void => {
+        if (next === footPx) {
+            return;
+        }
+        if (undefined !== footPx) {
+            parts.push('</svg>');
+        }
+        if (undefined !== next) {
+            parts.push(`<svg width="${round(rendered.widthPx)}" height="${round(Math.max(0, next))}" overflow="hidden">`);
+        }
+        footPx = next;
+    };
+
     for (const op of rendered.ops) {
+        cutAt(op.footPx);
         if ('rect' === op.kind) {
             parts.push(rect(op));
         } else if ('line' === op.kind) {
@@ -75,6 +92,7 @@ export function serialise(rendered: RenderedPage, options: SvgOptions = {}): str
         }
     }
 
+    cutAt(undefined);
     parts.push('</svg>');
 
     return parts.join('');
