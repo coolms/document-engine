@@ -4,7 +4,7 @@
 > TypeScript engine below is the npm package. What Composer installs is
 > `coolms/document-fonts`: the 24 font files in `assets/fonts/`, each
 > family's licence beside them, and `assets/fonts/fonts.manifest.json`, which
-> names them -- with no PHP and no autoloader. It exists so a
+> names them, with no PHP and no autoloader. It exists so a
 > PHP application can reach the same fonts, from the same version, without
 > a Node toolchain. If you are looking for a document layout library for
 > PHP, this is not one.
@@ -15,7 +15,7 @@
 [![Node](https://img.shields.io/badge/node-%E2%89%A5%2020-339933)](https://nodejs.org)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**Framework-agnostic vanilla TypeScript document layout engine: OOXML model, deterministic text measurement from font files, and pagination with reflow. Zero runtime dependencies — the arithmetic is ours, so the browser and the server agree by construction.**
+**Framework-agnostic vanilla TypeScript document layout engine: OOXML model, deterministic text measurement from font files, and pagination with reflow. Zero runtime dependencies: the arithmetic is ours, so the browser and the server agree by construction.**
 
 ## Why it has no dependencies
 
@@ -26,7 +26,7 @@ way in the PDF. Owning the arithmetic is what makes the two agree by
 construction, so the absence of dependencies is the feature rather than an
 economy.
 
-Text measurement reads the font files in `assets/fonts` directly -- the metrics
+Text measurement reads the font files in `assets/fonts` directly. The metrics
 come from the same faces the renderer uses, not from a table that can drift away
 from them.
 
@@ -44,7 +44,7 @@ npm install @coolms/document-engine
 composer require coolms/document-fonts
 ```
 
-That gives you `vendor/coolms/document-fonts/assets/fonts/` -- the 24 faces,
+That gives you `vendor/coolms/document-fonts/assets/fonts/`: the 24 faces,
 each family's licence (`assets/fonts/OFL-*.txt`) and
 `assets/fonts/fonts.manifest.json`. Serve them at whatever URL your application uses;
 CoolMS serves them under the admin at `assets/document-fonts/`.
@@ -70,7 +70,7 @@ import { ... } from '@coolms/document-engine';
 dependencies; TypeScript and vitest are dev-only.
 
 **Composer:** none. The package declares no PHP constraint because it
-contains no PHP -- it is font files and a JSON manifest, and constraining a
+contains no PHP. It is font files and a JSON manifest, and constraining a
 runtime it never invokes would refuse installations for no reason.
 
 ## Branches
@@ -79,7 +79,7 @@ runtime it never invokes would refuse installations for no reason.
 
 ## Licence
 
-MIT — see [LICENSE](LICENSE), which covers this package's own code.
+MIT: see [LICENSE](LICENSE), which covers this package's own code.
 
 The font files under `assets/fonts/` are third-party, and MIT does not cover
 them. Every one is licensed under the SIL Open Font License 1.1, which says so in
