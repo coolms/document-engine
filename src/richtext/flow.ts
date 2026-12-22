@@ -267,6 +267,12 @@ export interface FlowOptions {
     readonly fonts: FontCatalogue;
     readonly base?: Partial<FlowStyle>;
     readonly widowOrphanControl?: boolean;
+    /**
+     * The least room a line is given between two floating tables; narrower, it goes below them. 0, the default, gives a
+     * line any room. A caller that draws its lines the same way passes `MIN_LINE_ROOM_PX`, the room OnlyOffice keeps:
+     * a layout that dropped lines its page still drew beside the tables would disagree with that page.
+     */
+    readonly minLineRoomPx?: number;
 }
 
 export function paginateFlow(
@@ -282,7 +288,10 @@ export function paginateFlow(
     const pages = layoutPages(
         paragraphs,
         geometry,
-        undefined === options.widowOrphanControl ? {} : { widowOrphanControl: options.widowOrphanControl },
+        {
+            ...(undefined === options.widowOrphanControl ? {} : { widowOrphanControl: options.widowOrphanControl }),
+            minLineRoomPx: options.minLineRoomPx ?? 0,
+        },
     );
 
     const pageStarts: FlowPageStart[] = [];

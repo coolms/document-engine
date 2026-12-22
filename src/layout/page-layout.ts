@@ -5,8 +5,10 @@ import { hasField, resolveFields, type FieldContext } from './fields.js';
 import {
     isFloatingBox,
     lineBoxAt,
+    lineRoomAt,
     type Float,
     type LineBox,
+    type LineRoom,
     type PlacedFloat,
 } from './float.js';
 import type { InlineImage, InlineShape } from './image.js';
@@ -60,7 +62,7 @@ export { resolveCellBorders, strongerBorder } from './borders.js';
 export type { BorderSide, BorderStyle, BoxBorders, CellPosition } from './borders.js';
 export type { Alignment } from './alignment.js';
 export { baselineOffsetPx, EXACT_BASELINE_RATIO } from './baseline.js';
-export { isFloatingBox, lineBoxAt } from './float.js';
+export { isFloatingBox, lineBoxAt, lineRoomAt, MIN_LINE_ROOM_PX } from './float.js';
 export type {
     BoxInset,
     Float,
@@ -68,6 +70,7 @@ export type {
     FloatingImage,
     FloatPosition,
     LineBox,
+    LineRoom,
     PlacedFloat,
     RelativeTo,
     WrapMode,
@@ -324,6 +327,8 @@ export interface PlacedLine {
     readonly paragraphIndex: number;
     /** Index of the line WITHIN its paragraph. */
     readonly lineIndex: number;
+    /** Room above the line, inside `heightPx`, that a float left too narrow: the line was moved below it. */
+    readonly dropPx?: number;
     /**
      * The list marker drawn beside this line, on the FIRST line of a list item
      * and nowhere else.
@@ -622,6 +627,11 @@ export interface LayoutOptions {
      */
     readonly widowOrphanControl?: boolean;
     /**
+     * The least room a line is given beside floats; narrower, it goes below them (see `MIN_LINE_ROOM_PX`, measured in
+     * OnlyOffice). 0, the default, gives a line any room at all, as before.
+     */
+    readonly minLineRoomPx?: number;
+    /**
      * The writing area of page N, when it is not simply the margins.
      *
      * Asked PER PAGE because it varies: a document with a different first-page
@@ -675,6 +685,7 @@ export function layoutPages(
     options: LayoutOptions = {},
 ): Page[] {
     const widowOrphan = options.widowOrphanControl ?? true;
+    const minLineRoom = options.minLineRoomPx ?? 0;
     const footnotesById = options.footnotes ?? new Map<number, readonly Block[]>();
 
     // The whole writing width, which is what furniture spans however many
@@ -998,11 +1009,12 @@ export function layoutPages(
         // next is drawn where that next column is. The WIDTH is the one it was
         // broken at, so a section whose columns differ in width keeps the lines
         // it already has rather than re-breaking them halfway down.
-        const boxOf = (_lineIndex: number, topPx: number): LineBox => lineBoxAt(
+        const boxOf = (_lineIndex: number, topPx: number): LineRoom => lineRoomAt(
             { leftPx: contentLeft() + style.indentLeftPx, widthPx: available },
             startY + topPx,
             lineHeight,
             current().floats,
+            minLineRoom,
         );
         const { lines, metrics } = measureParagraph(paragraph, available, boxOf);
 
@@ -1626,6 +1638,7 @@ export function layoutPages(
                     wordSpacingPx,
                     paragraphIndex,
                     lineIndex,
+                    ...(metrics[lineIndex]!.dropPx ? { dropPx: metrics[lineIndex]!.dropPx } : {}),
                 });
                 cursorY += heights[lineIndex]!;
                 if (undefined !== style.borders) {
@@ -2021,7 +2034,7 @@ export function stackBlocks(
 function measureParagraph(
     paragraph: Paragraph,
     availableWidth: number,
-    boxOf?: (lineIndex: number, topPx: number) => LineBox,
+    boxOf?: (lineIndex: number, topPx: number) => LineBox | LineRoom,
 ): { lines: Line[]; lineHeight: number; metrics: readonly LineMetrics[] } {
     // A paragraph with NO runs draws nothing -- not even an empty line. The
     // reader makes one only for a piece of a paragraph a page break split off
@@ -2042,10 +2055,17 @@ function measureParagraph(
     // walked a float's band at the wrong speed.
     // None of them is the paragraph's LAST -- there is always another coming,
     // which is the one being broken -- so none gives back what the last does.
+    // A line a float left too little room starts lower (see lineRoomAt): its drop counts as part of its height, so the
+    // lines after it, the page that holds it and the line drawn there all see it.
+    const drops: number[] = [];
     const topOf = (linesSoFar: readonly Line[]): number => linesSoFar
-        .reduce((total, line) => total + lineMetrics(line, paragraph, false).heightPx, 0);
-    const widthOf = (lineIndex: number, linesSoFar: readonly Line[]): number =>
-        boxOf?.(lineIndex, topOf(linesSoFar)).widthPx ?? availableWidth;
+        .reduce((total, line, index) => total + lineMetrics(line, paragraph, false).heightPx + (drops[index] ?? 0), 0);
+    const widthOf = (lineIndex: number, linesSoFar: readonly Line[]): number => {
+        if (undefined === boxOf) return availableWidth;
+        const box = boxOf(lineIndex, topOf(linesSoFar));
+        drops[lineIndex] = 'dropPx' in box ? box.dropPx : 0;
+        return box.widthPx;
+    };
     const lines = breakIntoLines(
         paragraph.runs,
         (lineIndex, linesSoFar) => 0 === lineIndex
@@ -2077,7 +2097,11 @@ function measureParagraph(
     return {
         lines,
         lineHeight: paragraphLineHeight(paragraph),
-        metrics: lines.map((line, index) => lineMetrics(line, paragraph, index === lines.length - 1)),
+        metrics: lines.map((line, index) => {
+            const own = lineMetrics(line, paragraph, index === lines.length - 1);
+            const drop = drops[index] ?? 0;
+            return 0 === drop ? own : { heightPx: own.heightPx + drop, baselinePx: own.baselinePx + drop, dropPx: drop };
+        }),
     };
 }
 

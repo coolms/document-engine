@@ -13,7 +13,7 @@ import {
     type FlowTableCell,
     type FlowTableRow,
 } from '../../src/richtext/flow.js';
-import { isTable, type Paragraph, type ParagraphStyle, type Table, type TableCell }
+import { isTable, MIN_LINE_ROOM_PX, type Paragraph, type ParagraphStyle, type Table, type TableCell }
     from '../../src/layout/page-layout.js';
 import type { BorderSide, BorderStyle, BoxBorders } from '../../src/layout/borders.js';
 import type { StyledRun } from '../../src/layout/line-breaker.js';
@@ -40,8 +40,10 @@ const PAGE: PageGeometry = {
 
 const BASE = { fontFamily: 'Courier New', fontSizePx: 16, lineHeightPx: LINE };
 
-function flow(blocks: readonly FlowItem[], widowOrphanControl = false) {
-    return paginateFlow(blocks, PAGE, { fonts: FONTS, base: BASE, widowOrphanControl });
+function flow(blocks: readonly FlowItem[], widowOrphanControl = false, minLineRoomPx?: number) {
+    return paginateFlow(blocks, PAGE, {
+        fonts: FONTS, base: BASE, widowOrphanControl, ...(undefined === minLineRoomPx ? {} : { minLineRoomPx }),
+    });
 }
 
 /** The laid-out block at `index`, as a paragraph. */
@@ -325,6 +327,57 @@ describe('paginateFlow', () => {
             expect(pages[0]!.floats.length, 'not on page one').toBe(0);
             expect(pages[1]!.floats.length, 'on page two').toBe(1);
             expect(pages[1]!.lines[0]!.paragraphIndex, 'with its paragraph').toBe(3);
+        });
+
+        describe('the least room between two floats, as OnlyOffice keeps it', () => {
+            // Floating tables either side with 180 twips of clear space each (12px), then a line; OnlyOffice measured
+            // the room between the clear spaces: 1230 twips or less below, 1240 or more beside.
+            const table: FlowTable = { at: 100, columnWidthsPx: [CELL * 10], rows: [{ cells: [tableCell('t', 101)] }] };
+            const column = PAGE.widthPx - PAGE.marginLeftPx - PAGE.marginRightPx;
+            const CLEAR = 180 / 15;
+            const side = (offsetPx: number, widthPx: number) => ({
+                table,
+                horizontal: { relativeTo: 'column' as const, offsetPx },
+                vertical: { relativeTo: 'paragraph' as const, offsetPx: 0 },
+                marginTopPx: 0, marginBottomPx: 0, marginLeftPx: CLEAR, marginRightPx: CLEAR,
+                widthPx,
+                heightPx: LINE * 3,
+            });
+            /** Two tables at the column's edges leaving `roomTwips` between their clear spaces. */
+            const pair = (roomTwips: number): FlowBlock => {
+                const each = (column - roomTwips / 15 - 2 * CLEAR) / 2;
+                return { spans: [{ text: 'xxx', at: 1 }], at: 1, floats: [side(0, each), side(column - each, each)] };
+            };
+            /** One table at the column's left edge leaving `roomTwips` to the margin beyond its clear space. */
+            const one = (roomTwips: number): FlowBlock => (
+                { spans: [{ text: 'xxx', at: 1 }], at: 1, floats: [side(0, column - roomTwips / 15 - CLEAR)] });
+            const after = (at: number): FlowBlock => ({ spans: [{ text: 'x', at }], at });
+            const lineOf = (pages: ReturnType<typeof flow>['pages'], index: number) =>
+                pages.flatMap((p) => p.lines).find((l) => l.paragraphIndex === index)!;
+            const floatFoot = (pages: ReturnType<typeof flow>['pages']) =>
+                Math.max(...pages[0]!.floats.map((f) => f.exclusion.yPx + f.exclusion.heightPx));
+            const below = (pages: ReturnType<typeof flow>['pages']): boolean =>
+                lineOf(pages, 1).yPx + (lineOf(pages, 1).dropPx ?? 0) >= floatFoot(pages);
+
+            it('puts a line below two floats that leave it 1230 twips, and beside them when they leave 1240', () => {
+                const narrow = flow([pair(1230), after(20)], false, MIN_LINE_ROOM_PX).pages;
+                expect(below(narrow), '1230: below the tables').toBe(true);
+                expect(lineOf(narrow, 0).dropPx ?? 0, 'the paragraph of the tables goes below them too, and says how far').toBeGreaterThan(0);
+
+                const wide = flow([pair(1240), after(20)], false, MIN_LINE_ROOM_PX).pages;
+                expect(below(wide), '1240: beside the tables').toBe(false);
+                expect(lineOf(wide, 0).dropPx ?? 0).toBe(0);
+            });
+
+            it('gives a line any room beside ONE float and the margin, however narrow', () => {
+                const pages = flow([one(600), after(20)], false, MIN_LINE_ROOM_PX).pages;
+                expect(below(pages), '600 twips to the margin: beside').toBe(false);
+            });
+
+            it('is off unless the caller asks for it: a caller that draws its lines another way keeps them beside', () => {
+                const pages = flow([pair(1230), after(20)]).pages;
+                expect(below(pages)).toBe(false);
+            });
         });
 
         it('starts a table in the flow below a float on its page, not beside it', () => {

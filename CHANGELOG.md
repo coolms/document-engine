@@ -11,6 +11,8 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+- **No line in a narrow strip between two floating tables, as Word files are laid out** (`minLineRoomPx`, `MIN_LINE_ROOM_PX`, `lineRoomAt`): a line that two floats would leave less than 1235 twips between their clear spaces goes below them, and the paragraph says how far it dropped (`dropPx` on the line). Measured in OnlyOffice: the room is between the floats' clear spaces and a fixed length (1230 twips below, 1240 beside, the same on A4 and A5, at any font size, for any table widths and any text); beside one float and the margin a line takes any room. Off unless the caller passes `minLineRoomPx`, so a caller that draws its lines another way is unchanged.
+
 ## 0.1.0-alpha.9 (2026-12-21)
 
 ### Added
