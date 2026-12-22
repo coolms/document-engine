@@ -1831,11 +1831,14 @@ class BodyReader {
         // formatting -- the order WordprocessingML specifies. A list's indent
         // comes from its numbering level and a paragraph may still override
         // it, which is how one bullet gets pushed further in than its
-        // neighbours.
+        // neighbours. A list the STYLE names joins where that style does: an
+        // indent the same style states, or one based on it, stands over the
+        // level's (measured against LibreOffice and OnlyOffice).
         const list = this.readNumbering(pPr, styleId);
+        const named = null !== (pPr?.element('w:numPr') ?? null);
         const merged: ParagraphProperties = headingSpacing(styleId, this.styles, {
-            ...this.styles.paragraphProperties(styleId, this.tableStyleLends.paragraph),
-            ...list.properties,
+            ...this.styles.paragraphProperties(styleId, this.tableStyleLends.paragraph, named ? {} : list.properties),
+            ...(named ? list.properties : {}),
             ...readDirectParagraphProperties(pPr),
         });
 
@@ -1855,7 +1858,6 @@ class BodyReader {
         const segments = this.readRuns(element, styleId);
         const floats = this.pendingFloats;
         this.pendingFloats = [];
-        const fallbackFont = this.resolveRun(this.styles.runProperties(styleId, null, this.tableStyleLends.run));
 
         const contextual = true === properties.contextualSpacing;
         const snapToGrid = false !== properties.snapToGrid;
@@ -1864,11 +1866,14 @@ class BodyReader {
             // An empty paragraph still occupies a line, and its height comes
             // from the formatting on its paragraph mark. With no run at all the
             // line would be zero high and the page would hold extra content.
+            // A line with text takes nothing from the mark after it (measured
+            // against OnlyOffice: a 12pt line ending in a 28pt mark stayed one
+            // 12pt line tall, and an empty paragraph with that mark did not).
             //
             // A PIECE of a paragraph split by a page break is the exception and
             // keeps nothing: see the note above this method.
             const filled = 0 === runs.length && 1 === segments.length
-                ? [{ ...fallbackFont, text: '' }]
+                ? [{ ...this.markRun(pPr, styleId), text: '' }]
                 : runs;
 
             return {
@@ -1895,6 +1900,17 @@ class BodyReader {
             this.paragraphStyleIds.set(paragraph, { styleId, contextual, snapToGrid });
 
             return paragraph;
+        });
+    }
+
+    /** How a paragraph's mark is formatted: as its style's text, with what `w:pPr/w:rPr` states over it. */
+    private markRun(pPr: XmlElement | null, styleId: string | null): Omit<StyledRun, 'text'> {
+        const mark = pPr?.element('w:rPr') ?? null;
+        const characterStyle = mark?.element('w:rStyle')?.attribute('w:val') ?? null;
+
+        return this.resolveRun({
+            ...this.styles.runProperties(styleId, characterStyle, this.tableStyleLends.run),
+            ...readDirectRunProperties(mark),
         });
     }
 

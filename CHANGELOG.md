@@ -11,6 +11,13 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+### Fixed
+
+- **An empty paragraph is as tall as its mark** (`w:pPr/w:rPr`) in a Word file, as OnlyOffice draws it; it had
+  the height of its style's text. A line with text takes nothing from the mark.
+- **A style that states both a list and an indent keeps its own indent**, and so does one based on it: the list level's
+  stood over it. Named by the paragraph itself, the level still stands over the style.
+
 ## 0.1.0-alpha.10 (2026-12-22)
 
 ### Added

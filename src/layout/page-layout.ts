@@ -662,11 +662,12 @@ export interface LayoutOptions {
 /**
  * Lay paragraphs out onto pages.
  *
- * ## Spacing is additive, as Word does it
+ * ## The larger of two spaces counts
  *
- * The space after one paragraph and before the next ADD, they do not collapse
- * the way CSS margins do. Collapsing them would shorten every gap in the
- * document and eventually move a page break.
+ * Between two paragraphs stands the larger of the space after the first and
+ * before the second, not their sum (measured against LibreOffice and
+ * OnlyOffice). Adding them would lengthen every gap in the document and
+ * eventually move a page break.
  *
  * ## Widow and orphan control
  *
