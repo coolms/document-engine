@@ -11,6 +11,16 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+## 0.1.0-alpha.12 (2026-12-26)
+
+### Changed
+
+- **A line stands above a floating table when its letters end before the table begins**: the room a line spacing adds
+  under them may reach into the table, as in Word 2013 and later. Such a line was squeezed beside the table or put below
+  it. The line says how far its letters reach (`lettersPx`). Only where `minLineRoomPx` is given.
+- **The least room for a line between two floating tables is one inch** (`MIN_LINE_ROOM_PX`), counted between the tables
+  as they are drawn. It was 1235 twips, the room a file without a version of Word states for the same inch.
+
 ## 0.1.0-alpha.11 (2026-12-22)
 
 ### Added

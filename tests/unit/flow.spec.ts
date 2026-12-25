@@ -386,7 +386,7 @@ describe('paginateFlow', () => {
 
         describe('the least room between two floats, as OnlyOffice keeps it', () => {
             // Floating tables either side with 180 twips of clear space each (12px), then a line; OnlyOffice measured
-            // the room between the clear spaces: 1230 twips or less below, 1240 or more beside.
+            // the room between the clear spaces of the tables as drawn: 71.8pt below, 72.3pt beside.
             const table: FlowTable = { at: 100, columnWidthsPx: [CELL * 10], rows: [{ cells: [tableCell('t', 101)] }] };
             const column = PAGE.widthPx - PAGE.marginLeftPx - PAGE.marginRightPx;
             const CLEAR = 180 / 15;
@@ -414,21 +414,40 @@ describe('paginateFlow', () => {
             const below = (pages: ReturnType<typeof flow>['pages']): boolean =>
                 lineOf(pages, 1).yPx + (lineOf(pages, 1).dropPx ?? 0) >= floatFoot(pages);
 
-            it('puts a line below two floats that leave it 1230 twips, and beside them when they leave 1240', () => {
-                const narrow = flow([pair(1230), after(20)], false, MIN_LINE_ROOM_PX).pages;
-                expect(below(narrow), '1230: below the tables').toBe(true);
+            it('puts a line below two floats that leave it 71.8pt, and beside them when they leave 72.3pt', () => {
+                const narrow = flow([pair(1436), after(20)], false, MIN_LINE_ROOM_PX).pages;
+                expect(below(narrow), '71.8pt: below the tables').toBe(true);
                 expect(lineOf(narrow, 0).dropPx ?? 0, 'the paragraph of the tables goes below them too, and says how far').toBeGreaterThan(0);
 
-                const wide = flow([pair(1240), after(20)], false, MIN_LINE_ROOM_PX).pages;
-                expect(below(wide), '1240: beside the tables').toBe(false);
+                const wide = flow([pair(1446), after(20)], false, MIN_LINE_ROOM_PX).pages;
+                expect(below(wide), '72.3pt: beside the tables').toBe(false);
                 expect(lineOf(wide, 0).dropPx ?? 0).toBe(0);
             });
 
             it('says which lines went down, where each starts and how far, and nothing when none did', () => {
-                const { pages, lineDrops } = flow([pair(1230), after(20)], false, MIN_LINE_ROOM_PX);
+                const { pages, lineDrops } = flow([pair(1436), after(20)], false, MIN_LINE_ROOM_PX);
                 expect(lineDrops).toEqual([{ at: 1, heightPx: lineOf(pages, 0).dropPx }]);
-                expect(flow([pair(1240), after(20)], false, MIN_LINE_ROOM_PX).lineDrops).toEqual([]);
+                expect(flow([pair(1446), after(20)], false, MIN_LINE_ROOM_PX).lineDrops).toEqual([]);
                 expect(flow([pair(1230), after(20)]).lineDrops).toEqual([]);
+            });
+
+            it('keeps a line above the floats when its letters end before them, whatever its spacing adds', () => {
+                // Lines twice as high as their letters, and two floats that begin just under the letters of the first.
+                const spaced = (startPx: number): FlowBlock => {
+                    const { floats, ...text } = pair(300);
+                    return {
+                        ...text,
+                        style: { lineHeightPx: LETTERS * 2 },
+                        floats: floats!.map((float) => ({ ...float, heightPx: LINE, vertical: { relativeTo: 'paragraph' as const, offsetPx: startPx } })),
+                    };
+                };
+                const LETTERS = MONO.naturalLineHeight(16);
+                const above = lineOf(flow([spaced(LETTERS + 0.5)], false, MIN_LINE_ROOM_PX).pages, 0);
+                expect(above.dropPx ?? 0, 'its letters end above them: it stays').toBe(0);
+                expect(above.lettersPx, 'and says how far they reach').toBeCloseTo(LETTERS, 6);
+
+                const into = lineOf(flow([spaced(LETTERS - 0.5)], false, MIN_LINE_ROOM_PX).pages, 0);
+                expect(into.dropPx, 'its letters reach into them: it goes below').toBeGreaterThan(0);
             });
 
             it('gives a line any room beside ONE float and the margin, however narrow', () => {

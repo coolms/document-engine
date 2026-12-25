@@ -111,6 +111,8 @@ interface FlowedParagraph {
     readonly lines: Line[];
     /** The nominal height a float was placed against, before the breaking. */
     readonly lineHeight: number;
+    /** How much of that height its letters take: all of it, unless line spacing adds room under them. */
+    readonly lettersPx: number;
     /** The box each line actually got, one per line. */
     readonly metrics: readonly LineMetrics[];
     /** The full column, before any float narrows an individual line. */
@@ -329,6 +331,11 @@ export interface PlacedLine {
     readonly lineIndex: number;
     /** Room above the line, inside `heightPx`, that a float left too narrow: the line was moved below it. */
     readonly dropPx?: number;
+    /**
+     * How far below the line's own top (its drop left out) its letters reach, where that is less than the line: extra
+     * line spacing counts for nothing beside a float. Only where the least room beside floats is asked for.
+     */
+    readonly lettersPx?: number;
     /**
      * The list marker drawn beside this line, on the FIRST line of a list item
      * and nowhere else.
@@ -1004,6 +1011,10 @@ export function layoutPages(
             widthPx: available,
         };
         const lineHeight = paragraphLineHeight(paragraph);
+        // A line stands above a float when its LETTERS end before the float begins: the extra room a line spacing
+        // adds under them may reach into it. dessert.docx heads its first page with a line whose letters end 0.6pt
+        // above a floating table and whose box ends 2pt below its top; Word keeps the heading over the table.
+        const lettersPx = 0 < minLineRoom ? Math.min(lineHeight, naturalBox(paragraph.runs).heightPx) : lineHeight;
 
         // The LEFT is read when the line is placed, not when the paragraph was
         // measured: a paragraph that fills one column and carries on into the
@@ -1013,13 +1024,13 @@ export function layoutPages(
         const boxOf = (_lineIndex: number, topPx: number): LineRoom => lineRoomAt(
             { leftPx: contentLeft() + style.indentLeftPx, widthPx: available },
             startY + topPx,
-            lineHeight,
+            lettersPx,
             current().floats,
             minLineRoom,
         );
         const { lines, metrics } = measureParagraph(paragraph, available, boxOf);
 
-        return { lines, lineHeight, metrics, column, boxOf };
+        return { lines, lineHeight, lettersPx, metrics, column, boxOf };
     };
 
     /**
@@ -1640,6 +1651,7 @@ export function layoutPages(
                     paragraphIndex,
                     lineIndex,
                     ...(metrics[lineIndex]!.dropPx ? { dropPx: metrics[lineIndex]!.dropPx } : {}),
+                    ...(flowed.lettersPx < flowed.lineHeight ? { lettersPx: flowed.lettersPx } : {}),
                 });
                 cursorY += heights[lineIndex]!;
                 if (undefined !== style.borders) {
