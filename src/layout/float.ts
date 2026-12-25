@@ -187,13 +187,15 @@ export function lineBoxAt(
  * The least room a line is given between two floats: narrower, it goes below them instead.
  *
  * Measured in OnlyOffice, the reference for Word files, with samples of floating tables either side of a line (the
- * standard states no such room). The room is the one between the floats' clear spaces: with the tables' edges held
- * still, adding clear space moved the line below. It is a fixed length: 1230 twips or less went below and 1240 or more
- * beside, the same on an A5 column as on A4, at 9, 12, 20 and 28pt, for tables of equal and of lopsided widths, and
- * for one word, one long word or many short words. Beside one float and the margin there is no such room (a line went
- * into 600 twips there), which {@link lineRoomAt} keeps. 1235 twips, the middle of the measured bracket.
+ * standard states no such room). The room is the one between the floats' clear spaces, from the tables as they are
+ * DRAWN: with the tables' edges held still, adding clear space moved the line below. It is a fixed length, one inch,
+ * the same on an A5 column as on A4, at 9, 12, 20 and 28pt, for tables of equal and of lopsided widths, and for one
+ * word, one long word or many short words. The samples stated 1230 twips below and 1240 beside: a file that names no
+ * version of Word is drawn as an old one, each table further out by its cells' inner margin, and the pictures show
+ * 71.8pt and 72.3pt between them. Beside one float and the margin there is no such room (a line went into 600 twips
+ * there), which {@link lineRoomAt} keeps.
  */
-export const MIN_LINE_ROOM_PX = 1235 / 15;
+export const MIN_LINE_ROOM_PX = 96;
 
 /** A line's room beside the floats, and how far it was moved down to find it. */
 export interface LineRoom extends LineBox {
