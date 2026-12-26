@@ -2576,8 +2576,16 @@ class BodyReader {
                         segments.push([]);
                     } else {
                         // A line break the author typed. The line breaker
-                        // already treats this as a mandatory break.
-                        text += '\n';
+                        // already treats this as a mandatory break. One that
+                        // goes on below the floats is a run of its own: only
+                        // the line after THIS break starts there.
+                        const clear = child.attribute('w:clear');
+                        if ('all' === clear || 'left' === clear || 'right' === clear) {
+                            flush();
+                            segments[segments.length - 1]!.push({ ...resolved, text: '\n', clear });
+                        } else {
+                            text += '\n';
+                        }
                     }
                     break;
                 case 'w:softHyphen':

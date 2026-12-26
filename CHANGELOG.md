@@ -11,6 +11,12 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+- **The line after a break that says so starts below the floating tables** (`w:br` with `w:clear`: `all`, `left` or
+  `right`), as in Word. The instruction was not read, and the line stood beside them. An editor names it on the span
+  of the break (`TextSpan.clear`).
+- **A layout comes to its end where a line has no room left beside floating tables as tall as the page**: its paragraph
+  moved from page to page for ever. What goes on in the next column is broken again there, without the room above it
+  that the tables had taken, and keeps its place in the text, its runs and its line number.
 - **A table in the text stands beside a floating table that leaves it its width**, and over one that begins lower down,
   as in Word: it goes below a floating table only where that one lies across its top edge. It went below every floating
   table on its page, often to the next page.

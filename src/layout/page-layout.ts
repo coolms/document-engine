@@ -6,6 +6,7 @@ import {
     isFloatingBox,
     lineBoxAt,
     lineRoomAt,
+    type BreakClear,
     type Float,
     type LineBox,
     type LineRoom,
@@ -65,6 +66,7 @@ export { baselineOffsetPx, EXACT_BASELINE_RATIO } from './baseline.js';
 export { isFloatingBox, lineBoxAt, lineRoomAt, MIN_LINE_ROOM_PX } from './float.js';
 export type {
     BoxInset,
+    BreakClear,
     Float,
     FloatingBox,
     FloatingImage,
@@ -117,7 +119,7 @@ interface FlowedParagraph {
     readonly metrics: readonly LineMetrics[];
     /** The full column, before any float narrows an individual line. */
     readonly column: LineBox;
-    readonly boxOf: (lineIndex: number, topPx: number) => LineBox;
+    readonly boxOf: (lineIndex: number, topPx: number, clear?: BreakClear) => LineBox;
 }
 
 /**
@@ -1021,12 +1023,13 @@ export function layoutPages(
         // next is drawn where that next column is. The WIDTH is the one it was
         // broken at, so a section whose columns differ in width keeps the lines
         // it already has rather than re-breaking them halfway down.
-        const boxOf = (_lineIndex: number, topPx: number): LineRoom => lineRoomAt(
+        const boxOf = (_lineIndex: number, topPx: number, clear?: BreakClear): LineRoom => lineRoomAt(
             { leftPx: contentLeft() + style.indentLeftPx, widthPx: available },
             startY + topPx,
             lettersPx,
             current().floats,
             minLineRoom,
+            clear,
         );
         const { lines, metrics } = measureParagraph(paragraph, available, boxOf);
 
@@ -1576,13 +1579,31 @@ export function layoutPages(
         };
 
         let placed = 0;
+        // The lines of this paragraph in front of the ones broken last, and its runs that end in them.
+        let before = 0;
+        let runsBefore = 0;
+        // A line moved below floats holds the room it was moved by. In the next column they are not beside it, so what
+        // is left is broken again there.
+        let leftFloats = false;
+        const onward = (): void => {
+            nextColumn();
+            leftFloats = metrics.slice(placed).some((line) => (line.dropPx ?? 0) > 0);
+        };
         while (placed < lines.length) {
-            if (contentWidth() !== brokenAt) {
-                // Carried into a column of another width: what is left is
+            if (leftFloats || contentWidth() !== brokenAt) {
+                // Carried into a column of another width, or away from the floats: what is left is
                 // broken again at THIS one, and the lines already placed stay
                 // where they were.
+                leftFloats = false;
                 consumed += lines[placed]!.startsAt;
-                const rest = { ...paragraph, runs: runsFrom(paragraph.runs, consumed) };
+                before += placed;
+                const rest = {
+                    ...paragraph,
+                    runs: runsFrom(paragraph.runs, consumed),
+                    // Its first line is not the paragraph's, unless nothing of it is placed yet.
+                    ...(0 === before ? {} : { style: { ...style, indentFirstLinePx: 0 } }),
+                };
+                runsBefore = paragraph.runs.length - rest.runs.length;
                 flowed = flowParagraph(rest, cursorY);
                 lines = flowed.lines;
                 lineHeight = flowed.lineHeight;
@@ -1603,18 +1624,20 @@ export function layoutPages(
                 // in which case the paragraph is taller than a page and must be
                 // placed anyway or this loops forever.
                 if (!isEmpty()) {
-                    nextColumn();
+                    onward();
                     continue;
                 }
                 count = 1;
             }
 
             if ((style.widowControl ?? widowOrphan) && count < lines.length - placed) {
-                count = applyWidowOrphan(count, placed, lines.length, style, contentHeight(), lineHeight);
-                if (0 === count) {
-                    nextColumn();
+                const kept = applyWidowOrphan(count, before + placed, before + lines.length, style, contentHeight(), lineHeight);
+                // An empty page is as good as any: moved on from it, the same lines would move on from every page.
+                if (0 === kept && !isEmpty()) {
+                    onward();
                     continue;
                 }
+                count = kept || count;
             }
 
             for (let i = 0; i < count; i++) {
@@ -1625,14 +1648,14 @@ export function layoutPages(
                         current().notes.push(id);
                     }
                 }
-                const firstLine = 0 === lineIndex;
+                const firstLine = 0 === before + lineIndex;
                 // The first line is narrower by its own indent, so that is the
                 // width its alignment is measured against -- not the column's.
                 const indent = firstLine ? style.indentFirstLinePx : 0;
                 // The same box the line was BROKEN at, which means the same
                 // top: the heights of the lines before it, added the same way.
                 const box = boxOf(lineIndex, heights.slice(0, lineIndex)
-                    .reduce((total, each) => total + each, 0));
+                    .reduce((total, each) => total + each, 0), lines[lineIndex - 1]?.clears);
                 const { offsetPx, wordSpacingPx } = alignLine(
                     lines[lineIndex]!,
                     box.widthPx - indent,
@@ -1655,14 +1678,20 @@ export function layoutPages(
                             },
                         }
                         : {}),
-                    line: lines[lineIndex]!,
+                    // Its place in the text and its runs are those of the whole paragraph, where it was broken again too.
+                    line: 0 === consumed ? lines[lineIndex]! : {
+                        ...lines[lineIndex]!,
+                        pieces: lines[lineIndex]!.pieces.map((piece) => ({ ...piece, runIndex: runsBefore + piece.runIndex })),
+                        startsAt: consumed + lines[lineIndex]!.startsAt,
+                        endsAt: consumed + lines[lineIndex]!.endsAt,
+                    },
                     xPx: box.leftPx + indent + offsetPx,
                     yPx: cursorY,
                     heightPx: heights[lineIndex]!,
                     baselinePx: metrics[lineIndex]!.baselinePx,
                     wordSpacingPx,
                     paragraphIndex,
-                    lineIndex,
+                    lineIndex: before + lineIndex,
                     ...(metrics[lineIndex]!.dropPx ? { dropPx: metrics[lineIndex]!.dropPx } : {}),
                     ...(flowed.lettersPx < flowed.lineHeight ? { lettersPx: flowed.lettersPx } : {}),
                 });
@@ -1674,7 +1703,7 @@ export function layoutPages(
 
             placed += count;
             if (placed < lines.length) {
-                nextColumn();
+                onward();
             }
         }
 
@@ -2060,7 +2089,7 @@ export function stackBlocks(
 function measureParagraph(
     paragraph: Paragraph,
     availableWidth: number,
-    boxOf?: (lineIndex: number, topPx: number) => LineBox | LineRoom,
+    boxOf?: (lineIndex: number, topPx: number, clear?: BreakClear) => LineBox | LineRoom,
 ): { lines: Line[]; lineHeight: number; metrics: readonly LineMetrics[] } {
     // A paragraph with NO runs draws nothing -- not even an empty line. The
     // reader makes one only for a piece of a paragraph a page break split off
@@ -2088,7 +2117,7 @@ function measureParagraph(
         .reduce((total, line, index) => total + lineMetrics(line, paragraph, false).heightPx + (drops[index] ?? 0), 0);
     const widthOf = (lineIndex: number, linesSoFar: readonly Line[]): number => {
         if (undefined === boxOf) return availableWidth;
-        const box = boxOf(lineIndex, topOf(linesSoFar));
+        const box = boxOf(lineIndex, topOf(linesSoFar), linesSoFar[lineIndex - 1]?.clears);
         drops[lineIndex] = 'dropPx' in box ? box.dropPx : 0;
         return box.widthPx;
     };
