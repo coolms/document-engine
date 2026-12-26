@@ -11,6 +11,10 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+- **A table in the text stands beside a floating table that leaves it its width**, and over one that begins lower down,
+  as in Word: it goes below a floating table only where that one lies across its top edge. It went below every floating
+  table on its page, often to the next page.
+
 ## 0.1.0-alpha.12 (2026-12-26)
 
 ### Changed
