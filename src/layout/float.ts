@@ -70,6 +70,8 @@ export interface FloatingBox extends FloatFrame {
     readonly widthPx: number;
     readonly heightPx: number;
     readonly inset: BoxInset;
+    /** Whether it is a floating TABLE, not a text box that may hold one: a table in the text may stand beside it. */
+    readonly isTable?: boolean;
 }
 
 /**
@@ -114,6 +116,8 @@ export interface PlacedFloat {
      * its cells at 261.25 and 321.25 and its rules from 255.30 to 376.30.
      */
     readonly rows?: readonly PlacedRow[];
+    /** Whether it is a floating table. A text box says nothing here, with a table in it or without. */
+    readonly isTable?: boolean;
     readonly xPx: number;
     readonly yPx: number;
     readonly widthPx: number;

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { TrueTypeFont } from '../../src/font/truetype-font.js';
 import type { BorderStyle } from '../../src/layout/borders.js';
+import type { FloatingBox } from '../../src/layout/float.js';
 import {
     DEFAULT_PARAGRAPH_STYLE,
     fitTable,
@@ -797,6 +798,45 @@ describe('vertically merged cells', () => {
 
             expect(placed.map((page) => page.rows.map((held) => held.rowIndex))).toEqual([[0, 1]]);
         });
+    });
+});
+
+describe('a table in the text and what floats on its page', () => {
+    const narrow = (text: string): Table => table([row([cell(text)])], { columnWidthsPx: [CELL * 6] });
+    const own = PAGE.marginTopPx + LINE;
+    const foot = LINE * 2;
+    /** Where the table begins that follows a line of text with this float; the float is six cells wide and two lines high. */
+    const top = (blocks: Block[], xPx: number, yPx: number, isTable?: boolean): number => {
+        const float: FloatingBox = {
+            blocks,
+            ...(undefined === isTable ? {} : { isTable }),
+            horizontal: { relativeTo: 'margin', offsetPx: xPx },
+            vertical: { relativeTo: 'page', offsetPx: yPx },
+            wrap: 'square',
+            marginTopPx: 0, marginBottomPx: 0, marginLeftPx: 0, marginRightPx: 0,
+            behindText: false,
+            widthPx: CELL * 6,
+            heightPx: foot,
+            inset: { leftPx: 0, topPx: 0, rightPx: 0, bottomPx: 0 },
+        };
+        const [page] = lay([{ ...para('x'), floats: [float] }, narrow('t')]);
+        return page!.rows.find((placed) => placed.blockIndex === 1)!.yPx;
+    };
+
+    // A box and a floating table are one kind of float, and a box may hold a table: only what the float says of itself tells them apart.
+    it.each([
+        ['words', [para('w')]],
+        ['a table and a line', [narrow('b'), para('')]],
+        ['a table alone', [narrow('b')]],
+    ])('starts below a text box with %s in it, wherever that stands', (_, blocks) => {
+        expect(top(blocks, CELL * 8, own - 2), 'at the other side of the page').toBeCloseTo(own - 2 + foot, 6);
+        expect(top(blocks, 0, own + 2), 'one that begins lower down').toBeCloseTo(own + 2 + foot, 6);
+    });
+
+    it('stays beside a floating table, and over one that begins lower down', () => {
+        expect(top([narrow('f')], CELL * 8, own - 2, true)).toBeCloseTo(own, 6);
+        expect(top([narrow('f')], 0, own + 2, true)).toBeCloseTo(own, 6);
+        expect(top([narrow('f')], 0, own - 2, true), 'one across its top edge').toBeCloseTo(own - 2 + foot, 6);
     });
 });
 

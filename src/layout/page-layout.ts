@@ -1158,13 +1158,13 @@ export function layoutPages(
         const leftPx = contentLeft() + offsetPx;
         const rightPx = leftPx + table.columnWidthsPx.reduce((sum, width) => sum + width, 0);
         const beside = current().floats.filter((placed) => !placed.behindText && 'none' !== placed.wrap);
-        for (const { rows, exclusion } of beside) {
-            if (undefined === rows) cursorY = Math.max(cursorY, exclusion.yPx + exclusion.heightPx);
+        for (const placed of beside) {
+            if (true !== placed.isTable) cursorY = Math.max(cursorY, placed.exclusion.yPx + placed.exclusion.heightPx);
         }
         const across = (): number[] => beside
-            .filter(({ rows, exclusion }) => undefined !== rows
-                && exclusion.yPx <= cursorY && exclusion.yPx + exclusion.heightPx > cursorY
-                && exclusion.xPx < rightPx && exclusion.xPx + exclusion.widthPx > leftPx)
+            .filter((placed) => true === placed.isTable
+                && placed.exclusion.yPx <= cursorY && placed.exclusion.yPx + placed.exclusion.heightPx > cursorY
+                && placed.exclusion.xPx < rightPx && placed.exclusion.xPx + placed.exclusion.widthPx > leftPx)
             .map(({ exclusion }) => exclusion.yPx + exclusion.heightPx);
         // Each step goes under one of them at least, so this ends within as many steps as there are floats.
         for (let feet = across(); feet.length > 0; feet = across()) {
@@ -2335,6 +2335,7 @@ function placeFloat(
 
     return {
         ...floatContent(float, xPx, yPx, width),
+        ...(isFloatingBox(float) && true === float.isTable ? { isTable: true } : {}),
         xPx,
         yPx,
         widthPx: width,
