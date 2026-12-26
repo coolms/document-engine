@@ -546,6 +546,7 @@ function toParagraph(block: FlowBlock, base: FlowStyle, fonts: FontCatalogue): P
         marginRightPx: float.marginRightPx,
         behindText: false,
         blocks: [toTable(float.table, base, fonts)],
+        isTable: true,
         widthPx: float.widthPx,
         heightPx: float.heightPx,
         inset: { leftPx: 0, topPx: 0, rightPx: 0, bottomPx: 0 },

@@ -484,6 +484,31 @@ describe('paginateFlow', () => {
             expect(row.yPx, 'below the float').toBeGreaterThanOrEqual(float.exclusion.yPx + float.exclusion.heightPx);
         });
 
+        it('leaves a table in the flow beside a floating table, and over one that begins below its top', () => {
+            const table: FlowTable = { at: 100, columnWidthsPx: [CELL * 6], rows: [{ cells: [tableCell('t', 101)] }] };
+            const top = (xPx: number, yPx: number): number => {
+                const carrier: FlowBlock = {
+                    spans: [{ text: 'x', at: 1 }],
+                    at: 1,
+                    floats: [{
+                        table,
+                        horizontal: { relativeTo: 'margin', offsetPx: xPx },
+                        vertical: { relativeTo: 'page', offsetPx: yPx },
+                        marginTopPx: 0, marginBottomPx: 0, marginLeftPx: 0, marginRightPx: 0,
+                        widthPx: CELL * 6,
+                        heightPx: LINE * 2,
+                    }],
+                };
+                const { pages } = flow([carrier, { ...table, at: 200 }]);
+                return pages[0]!.rows.find((row) => row.blockIndex === 1)!.yPx;
+            };
+            const own = PAGE.marginTopPx + LINE;
+            expect(top(CELL * 8, own - 2), 'at the other side of the page').toBeCloseTo(own, 6);
+            expect(top(0, own + 2), 'one that begins lower down').toBeCloseTo(own, 6);
+            expect(top(0, own - 2), 'one across its top edge').toBeCloseTo(own - 2 + LINE * 2, 6);
+            expect(top(CELL * 5, own - 2), 'one that reaches into its width').toBeCloseTo(own - 2 + LINE * 2, 6);
+        });
+
         it('advances a tab to the paragraph stop it is given, and past the last to the default interval', () => {
             // The dessert file heads its first page "ТЕСТО ДРОЖЖЕВОЕ<tab>ТЕСТО ПЕСОЧНОЕ" with a left stop far across;
             // the second title starts at the stop, not one space after the first.
