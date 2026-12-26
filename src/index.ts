@@ -90,6 +90,7 @@ export type { Relationship } from './opc/relationships.js';
 
 // Rich text -- an editor's document shape rather than a .docx's.
 export { DEFAULT_FLOW_STYLE, isFlowTable, paginateFlow } from './richtext/flow.js';
+export type { BreakClear } from './layout/float.js';
 export type { LineSpacing } from './layout/line-spacing.js';
 export type {
     BlockStyle,

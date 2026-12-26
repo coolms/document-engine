@@ -201,6 +201,24 @@ export function lineBoxAt(
  */
 export const MIN_LINE_ROOM_PX = 96;
 
+/**
+ * `w:br/@w:clear`: the floats the line after a break starts below. `all`, it has the whole column; `left` or `right`,
+ * nothing stands between it and that edge of the column.
+ */
+export type BreakClear = 'all' | 'left' | 'right';
+
+/** What is left of a column is added up and taken away, and comes out a hair beside the edge it reaches. */
+const HAIR_PX = 0.01;
+const reachesLeft = (box: LineBox, column: LineBox): boolean => box.leftPx <= column.leftPx + HAIR_PX;
+const reachesRight = (box: LineBox, column: LineBox): boolean =>
+    box.leftPx + box.widthPx >= column.leftPx + column.widthPx - HAIR_PX;
+
+/** Whether a line in this box has nothing beside it on the side a break asks for. */
+function isClear(box: LineBox, column: LineBox, clear: BreakClear | undefined): boolean {
+    return undefined === clear
+        || (box.widthPx > 0 && ('right' === clear || reachesLeft(box, column)) && ('left' === clear || reachesRight(box, column)));
+}
+
 /** A line's room beside the floats, and how far it was moved down to find it. */
 export interface LineRoom extends LineBox {
     /** Down from where the line would start to where it is drawn: 0 unless a float left it too little room. */
@@ -210,7 +228,8 @@ export interface LineRoom extends LineBox {
 /**
  * The room a line gets, moved below the floats where they leave it less than {@link MIN_LINE_ROOM_PX}: as
  * {@link lineBoxAt}, but a line that would be squeezed into a narrow gap (or given none, beside a float across the
- * column) starts below the floats that squeeze it, at the first height where it has its room.
+ * column) starts below the floats that squeeze it, at the first height where it has its room. After a break that says
+ * `clear` it starts below every float on that side, however much room there is beside them.
  */
 export function lineRoomAt(
     column: LineBox,
@@ -218,6 +237,7 @@ export function lineRoomAt(
     heightPx: number,
     floats: readonly PlacedFloat[],
     minPx = 0,
+    clear?: BreakClear,
 ): LineRoom {
     let dropPx = 0;
     // Each step clears at least one float, so this ends within as many steps as there are floats.
@@ -226,9 +246,10 @@ export function lineRoomAt(
         const box = lineBoxAt(column, at, heightPx, floats);
         // The least room counts only BETWEEN two floats: beside one float and the margin a line takes whatever room
         // there is (OnlyOffice put a heading into 56px between a table and the margin, breaking its word).
-        const between = box.leftPx > column.leftPx && box.leftPx + box.widthPx < column.leftPx + column.widthPx;
-        if ((box.widthPx > 0 && !between) || box.widthPx >= Math.min(minPx, column.widthPx)
-            || box.widthPx === column.widthPx || (0 === minPx && box.widthPx > 0)) {
+        const between = !reachesLeft(box, column) && !reachesRight(box, column);
+        const roomy = (box.widthPx > 0 && !between) || box.widthPx >= Math.min(minPx, column.widthPx)
+            || box.widthPx === column.widthPx || (0 === minPx && box.widthPx > 0);
+        if (roomy && isClear(box, column, clear)) {
             return { ...box, dropPx };
         }
         const blocking = floats.filter((f) => 'none' !== f.wrap && overlapsVertically(f.exclusion, at, heightPx));

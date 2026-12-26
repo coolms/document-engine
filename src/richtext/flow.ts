@@ -13,7 +13,7 @@ import {
     type TableCell,
 } from '../layout/page-layout.js';
 import type { RowHeightRule } from '../layout/table-layout.js';
-import type { FloatingBox, FloatPosition } from '../layout/float.js';
+import type { BreakClear, FloatingBox, FloatPosition } from '../layout/float.js';
 import type { FontCatalogue } from '../word/font-catalogue.js';
 
 /**
@@ -46,6 +46,8 @@ export interface TextSpan {
      * exactly how a ProseMirror text position behaves.
      */
     readonly at?: number;
+    /** On the span of a line break (`\n`): the next line starts below the floats on that side (`w:br/@w:clear`). */
+    readonly clear?: BreakClear;
 }
 
 /** Per-block overrides; anything absent comes from the flow's base style. */
@@ -502,6 +504,7 @@ function toParagraph(block: FlowBlock, base: FlowStyle, fonts: FontCatalogue): P
             span.bold ?? style.bold ?? false,
             span.italic ?? style.italic ?? false,
         ).font,
+        ...(undefined === span.clear ? {} : { clear: span.clear }),
     }));
 
     // An empty block still occupies a line, and its height comes from the

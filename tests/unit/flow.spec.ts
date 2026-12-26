@@ -13,7 +13,9 @@ import {
     type FlowTableCell,
     type FlowTableRow,
 } from '../../src/richtext/flow.js';
-import { isTable, MIN_LINE_ROOM_PX, type Paragraph, type ParagraphStyle, type Table, type TableCell }
+import {
+    isTable, lineRoomAt, MIN_LINE_ROOM_PX, type BreakClear, type Paragraph, type ParagraphStyle, type PlacedFloat, type Table, type TableCell,
+}
     from '../../src/layout/page-layout.js';
 import type { BorderSide, BorderStyle, BoxBorders } from '../../src/layout/borders.js';
 import type { StyledRun } from '../../src/layout/line-breaker.js';
@@ -458,6 +460,108 @@ describe('paginateFlow', () => {
             it('is off unless the caller asks for it: a caller that draws its lines another way keeps them beside', () => {
                 const pages = flow([pair(1230), after(20)]).pages;
                 expect(below(pages)).toBe(false);
+            });
+        });
+
+        describe('a break that goes on below the floats', () => {
+            const table: FlowTable = { at: 100, columnWidthsPx: [CELL * 5], rows: [{ cells: [tableCell('t', 101)] }] };
+            /** A table three lines high at one edge of the column, five letters wide. */
+            const at = (side: 'left' | 'right') => ({
+                table,
+                horizontal: { relativeTo: 'column' as const, offsetPx: 'left' === side ? 0 : CELL * 15 },
+                vertical: { relativeTo: 'paragraph' as const, offsetPx: 0 },
+                marginTopPx: 0, marginBottomPx: 0, marginLeftPx: 0, marginRightPx: 0,
+                widthPx: CELL * 5,
+                heightPx: LINE * 3,
+            });
+            /** `a`, a break, `b`, a plain break, `c`, beside the tables given. */
+            const broken = (clear: BreakClear | undefined, ...sides: ('left' | 'right')[]) => {
+                const { pages, lineDrops } = flow([{
+                    spans: [
+                        { text: 'a', at: 1 }, { text: '\n', at: 2, ...(undefined === clear ? {} : { clear }) },
+                        { text: 'b', at: 3 }, { text: '\n', at: 4 }, { text: 'c', at: 5 },
+                    ],
+                    at: 1,
+                    floats: sides.map(at),
+                }], false, MIN_LINE_ROOM_PX);
+
+                return { drops: lineDrops, lefts: pages[0]!.lines.map((line) => Math.round((line.xPx - PAGE.marginLeftPx) / CELL)) };
+            };
+            const BELOW = [{ at: 3, heightPx: LINE * 2 }];
+
+            it('starts the next line at the foot of the tables, over the whole column, and only that line', () => {
+                expect(broken('all', 'left')).toEqual({ drops: BELOW, lefts: [5, 0, 0] });
+                expect(broken('all', 'right')).toEqual({ drops: BELOW, lefts: [0, 0, 0] });
+                expect(broken('all', 'left', 'right')).toEqual({ drops: BELOW, lefts: [5, 0, 0] });
+            });
+
+            it('looks at the side it names alone', () => {
+                expect(broken('left', 'left')).toEqual({ drops: BELOW, lefts: [5, 0, 0] });
+                expect(broken('left', 'right')).toEqual({ drops: [], lefts: [0, 0, 0] });
+                expect(broken('right', 'right')).toEqual({ drops: BELOW, lefts: [0, 0, 0] });
+                expect(broken('right', 'left')).toEqual({ drops: [], lefts: [5, 5, 5] });
+            });
+
+            it('the control: a plain break, and one with no table beside it, go on in the next line', () => {
+                expect(broken(undefined, 'left')).toEqual({ drops: [], lefts: [5, 5, 5] });
+                expect(broken('all')).toEqual({ drops: [], lefts: [0, 0, 0] });
+            });
+
+            it('takes a side for clear whose edge a rounding misses by a hair', () => {
+                const exclusion = { xPx: 94.2, yPx: 0, widthPx: 66.7, heightPx: 60 };
+                const table: PlacedFloat = { ...exclusion, wrap: 'square', behindText: false, exclusion };
+                const after = (clear: BreakClear) => lineRoomAt({ leftPx: 94.2, widthPx: 379.1 }, 0, LINE, [table], MIN_LINE_ROOM_PX, clear).dropPx;
+
+                expect([after('right'), after('left')]).toEqual([0, 60]);
+            });
+        });
+
+        /** Each of these moved the same lines from page to page without an end, or took the room above a line along to the next page. */
+        describe('a line that has to go below floats and finds the page at its end', () => {
+            const table: FlowTable = { at: 900, columnWidthsPx: [CELL * 5], rows: [{ cells: [tableCell('t', 901)] }] };
+            const beside = (letters: number, lines: number, down = 0) => ({
+                table,
+                horizontal: { relativeTo: 'column' as const, offsetPx: CELL * letters },
+                vertical: { relativeTo: 'paragraph' as const, offsetPx: LINE * down },
+                marginTopPx: 0, marginBottomPx: 0, marginLeftPx: 0, marginRightPx: 0,
+                widthPx: CELL * 5,
+                heightPx: LINE * lines,
+            });
+            /** For each page, how many letters in and how many lines down each of its lines stands. */
+            const placed = (blocks: readonly FlowItem[]) => {
+                const { pages, pageStarts, lineDrops } = flow(blocks, true, MIN_LINE_ROOM_PX);
+
+                return {
+                    pages: pages.map((page) => page.lines.map((line) => [
+                        Math.round((line.xPx - PAGE.marginLeftPx) / CELL), Math.round((line.yPx - PAGE.marginTopPx + (line.dropPx ?? 0)) / LINE),
+                    ])),
+                    starts: pageStarts.map(({ at, insideBlock }) => [at, insideBlock]),
+                    drops: lineDrops,
+                    numbers: pages.flatMap((page) => page.lines.map((line) => line.lineIndex)),
+                    runs: pages.flatMap((page) => page.lines.flatMap((line) => line.line.pieces.map((piece) => piece.runIndex))),
+                };
+            };
+            const broken = (at: number) => [
+                { text: 'a', at }, { text: '\n', at: at + 1, clear: 'all' as const }, { text: 'b', at: at + 2 }, { text: '\n', at: at + 3 }, { text: 'c', at: at + 4 },
+            ];
+
+            it('goes on at the top of the next page after a break, beside a table as tall as the page', () => {
+                expect(placed([{ spans: broken(1), at: 1, style: { indentFirstLinePx: CELL * 2 }, floats: [beside(0, 5)] }])).toEqual({
+                    pages: [[[7, 0]], [[0, 0], [0, 1]]], starts: [[3, true]], drops: [], numbers: [0, 1, 2], runs: [0, 2, 4],
+                });
+            });
+
+            it('and with no break at all, where two such tables leave the second line too little room', () => {
+                const spans = [{ text: 'aaaaaaaa bbbbbbbb cccc', at: 1 }];
+                expect(placed([{ spans, at: 1, floats: [beside(0, 5), beside(14, 4, 1)] }])).toEqual({
+                    pages: [[[5, 0]], [[0, 0]]], starts: [[10, true]], drops: [], numbers: [0, 1], runs: [0, 0, 0],
+                });
+            });
+
+            it('leaves the room above a line behind with the table, when its paragraph moves on whole', () => {
+                expect(placed([block(3), { spans: broken(101), at: 101, floats: [beside(0, 2)] }])).toEqual({
+                    pages: [[[0, 0], [0, 1], [0, 2]], [[0, 0], [0, 1], [0, 2]]], starts: [[101, false]], drops: [], numbers: [0, 1, 2, 0, 1, 2], runs: [0, 0, 0, 0, 2, 4],
+                });
             });
         });
 
@@ -1063,6 +1167,7 @@ describe('the seam the editor paginates through', () => {
      */
     const SPAN_SEAM: Record<keyof StyledRun, 'carried' | 'drawn by the editor' | 'read from the file only'> = {
         text: 'carried',
+        clear: 'carried',
         font: 'carried',
         sizePx: 'carried',
 

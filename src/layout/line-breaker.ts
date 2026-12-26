@@ -1,4 +1,5 @@
 import type { BorderSide } from './borders.js';
+import type { BreakClear } from './float.js';
 import { isZeroAdvance, type TrueTypeFont } from '../font/truetype-font.js';
 import type { NumeralStyle } from '../text/numerals.js';
 import type { InlineImage, InlineShape } from './image.js';
@@ -59,6 +60,8 @@ export type VerticalAlign = 'baseline' | 'superscript' | 'subscript';
  */
 export interface StyledRun {
     readonly text: string;
+    /** `w:br/@w:clear`: the line after a break in this run starts below the floats on that side. */
+    readonly clear?: BreakClear;
     readonly font: TrueTypeFont;
     readonly sizePx: number;
     /**
@@ -467,6 +470,8 @@ export interface Line {
     readonly overflows: boolean;
     /** True when the author's own break ended this line, not the column width. */
     readonly endedByMandatoryBreak: boolean;
+    /** Which floats the NEXT line starts below, where that break says so. */
+    readonly clears?: BreakClear;
     /**
      * The span of source text this line covers, in UTF-16 units over the runs'
      * concatenated text.
@@ -526,12 +531,13 @@ export function breakIntoLines(
     let endsAt = 0;
     let spacedSegments = 0;
 
-    const flush = (mandatory: boolean): void => {
+    const flush = (mandatory: boolean, clears?: BreakClear): void => {
         lines.push({
             pieces,
             widthPx: widthWithoutTrailing,
             overflows,
             endedByMandatoryBreak: mandatory,
+            ...(undefined === clears ? {} : { clears }),
             startsAt,
             endsAt,
             // Every segment carries the spaces that follow it, so the number of
@@ -634,7 +640,7 @@ export function breakIntoLines(
         }
 
         if (segment.endsWithMandatoryBreak) {
-            flush(true);
+            flush(true, segment.clear);
         }
     }
 
@@ -659,6 +665,7 @@ interface Segment {
     readonly contentWidthPx: number;
     readonly trailingSpaceWidthPx: number;
     readonly endsWithMandatoryBreak: boolean;
+    readonly clear?: BreakClear;
     /** True when this segment is a TAB, whose width depends on where it lands. */
     readonly isTab: boolean;
     /** Source span, INCLUDING any mandatory break that ends it. */
@@ -786,6 +793,7 @@ function splitToFit(
                         : 0),
                 trailingSpaceWidthPx: segment.trailingSpaceWidthPx,
                 endsWithMandatoryBreak: segment.endsWithMandatoryBreak,
+                ...(undefined === segment.clear ? {} : { clear: segment.clear }),
                 isTab: false,
                 sourceStart: cutAt,
                 sourceEnd: segment.sourceEnd,
@@ -1117,6 +1125,7 @@ function makeSegment(
     // against and `full` is what it charges for going on -- so the offer needs
     // no machinery of its own.
     const offering = last.soft && pieces.length > 0;
+    const clear = endsWithMandatoryBreak ? runs[last.runIndex]!.clear : undefined;
     const hyphenPx = offering
         ? advanceOf('-', runs[pieces[pieces.length - 1]!.runIndex]!)
         : 0;
@@ -1131,6 +1140,7 @@ function makeSegment(
         contentWidthPx: fullWidthPx - trailingSpaceWidthPx + hyphenPx,
         trailingSpaceWidthPx,
         endsWithMandatoryBreak,
+        ...(undefined === clear ? {} : { clear }),
         isTab: TAB === first.codePoint,
         sourceStart: first.sourceIndex,
         sourceEnd: last.sourceIndex + last.text.length,

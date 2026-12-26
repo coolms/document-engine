@@ -211,6 +211,19 @@ describe('readWordDocument', () => {
             expect(document.paragraphs.length).toBe(1);
             expect(para(document, 0).runs.map((run) => run.text).join('')).toBe('a\nb');
         });
+
+        it('reads which floats a break goes on below, on that break alone, and nothing it does not know', () => {
+            const breaks = (attributes: string) => para(read(doc(
+                `<w:p><w:r><w:t>a</w:t><w:br/><w:t>b</w:t><w:br ${attributes}/><w:t>c</w:t></w:r></w:p>`,
+            )), 0).runs.map((run) => [run.text, run.clear]);
+
+            for (const clear of ['all', 'left', 'right']) {
+                expect(breaks(`w:type="textWrapping" w:clear="${clear}"`)).toEqual([['a\nb', undefined], ['\n', clear], ['c', undefined]]);
+            }
+            expect(breaks('w:clear="all"')[1]).toEqual(['\n', 'all']);
+            expect(breaks('w:clear="none"')).toEqual([['a\nb\nc', undefined]]);
+            expect(breaks('w:clear="both"')).toEqual([['a\nb\nc', undefined]]);
+        });
     });
 
     describe('style resolution', () => {
