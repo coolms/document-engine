@@ -20,6 +20,11 @@ predate this file would be a worse record than not having them.
 - **A table in the text stands beside a floating table that leaves it its width**, and over one that begins lower down,
   as in Word: it goes below a floating table only where that one lies across its top edge. It went below every floating
   table on its page, often to the next page.
+- **An editor hands over the pictures in its text** (`TextSpan.image`, their size alone): a picture makes its line as tall
+  as it is, as one read from a file does. Without it a page took more text than it has room for. A line that a picture
+  makes taller says how tall it would be with its letters alone (`textLinePx`).
+- **A heading goes to the next page with the picture under it.** It is kept with one line of what follows, and that line was
+  counted without its picture, so the heading stayed alone at the foot of the page.
 
 ## 0.1.0-alpha.12 (2026-12-26)
 
