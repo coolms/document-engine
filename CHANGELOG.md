@@ -9,7 +9,7 @@ currently serves. Earlier alphas are deliberately not reconstructed: entries are
 in the same commit as the work they describe, and inventing the ones that
 predate this file would be a worse record than not having them.
 
-## Unreleased
+## 0.1.0-alpha.13 (2026-12-29)
 
 - **The line after a break that says so starts below the floating tables** (`w:br` with `w:clear`: `all`, `left` or
   `right`), as in Word. The instruction was not read, and the line stood beside them. An editor names it on the span
