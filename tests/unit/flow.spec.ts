@@ -18,6 +18,7 @@ import {
 }
     from '../../src/layout/page-layout.js';
 import type { BorderSide, BorderStyle, BoxBorders } from '../../src/layout/borders.js';
+import { OBJECT_REPLACEMENT } from '../../src/layout/image.js';
 import type { StyledRun } from '../../src/layout/line-breaker.js';
 import type { PageGeometry } from '../../src/layout/page-layout.js';
 
@@ -114,10 +115,64 @@ describe('paginateFlow', () => {
         });
     });
 
+    describe('a picture in the text', () => {
+        const picture = (heightPx: number, at: number, widthPx = CELL * 4) => ({ text: OBJECT_REPLACEMENT, at, image: { widthPx, heightPx } });
+        const words = (text: string, at: number) => ({ text, at });
+
+        it('makes its own line as tall as it is, and what no longer fits goes to the next page', () => {
+            const without = flow([{ spans: [words('before', 1)], at: 1 }, block(4, 100)]);
+            expect(without.pages).toHaveLength(1);
+
+            const { pages, pageStarts } = flow([{ spans: [words('before ', 1), picture(3 * LINE, 8), words(' after', 9)], at: 1 }, block(4, 100)]);
+            const [first] = pages[0]!.lines;
+            expect(first!.heightPx).toBeGreaterThan(3 * LINE);
+            expect(first!.line.pieces.some((piece) => 3 * LINE === piece.image?.heightPx)).toBe(true);
+            expect(pages).toHaveLength(2);
+            expect(pages[0]!.lines).toHaveLength(2);
+            expect(pageStarts).toEqual([{ page: 1, blockIndex: 1, textOffset: 21, at: 121, insideBlock: true }]);
+        });
+
+        it('says how tall the line would be with its letters alone, on that line and no other', () => {
+            const [page] = flow([{ spans: [picture(2 * LINE, 1), words(` ${'x'.repeat(18)}`, 2)], at: 1 }]).pages;
+            expect(page!.lines.map((line) => line.textLinePx)).toEqual([LINE, undefined]);
+
+            const row: FlowTableRow = { cells: [{ blocks: [{ spans: [picture(2 * LINE, 1)], at: 1 }] }] };
+            const cell = flow([{ rows: [row], columnWidthsPx: [CELL * 10], at: 0 }]).pages[0]!.rows[0]!.cells[0]!;
+            expect(cell.lines.map((line) => [line.heightPx > 2 * LINE, line.textLinePx])).toEqual([[true, LINE]]);
+        });
+
+        it('has one position, and what follows it keeps its own', () => {
+            // The picture fills the first line, so page two opens four lines on, in the words after it.
+            const { pageStarts } = flow([{
+                spans: [picture(LINE / 2, 1, CELL * 20), words(Array.from({ length: 6 }, () => 'x'.repeat(20)).join(' '), 2)], at: 1,
+            }]);
+
+            expect(pageStarts[0]).toMatchObject({ textOffset: 1 + 4 * 21, at: 2 + 4 * 21 });
+        });
+
+        it('takes the heading over it along to the next page, and one line of text does not', () => {
+            const heading: FlowBlock = { spans: [words('heading', 90)], at: 90, style: { keepWithNext: true } };
+            const pagesOf = (after: FlowBlock): number[][] =>
+                flow([block(3), heading, after]).pages.map((page) => page.lines.map((line) => line.paragraphIndex));
+
+            expect(pagesOf({ spans: [picture(2 * LINE, 100)], at: 100 })).toEqual([[0, 0, 0], [1, 2]]);
+            expect(pagesOf({ spans: [words('Fig ', 100), picture(2 * LINE, 104)], at: 100 }), 'a word before it').toEqual([[0, 0, 0], [1, 2]]);
+            expect(pagesOf({ spans: [words('text', 100)], at: 100 }), 'the control').toEqual([[0, 0, 0, 1, 2]]);
+            // Its line of text comes first, and has its room beside the heading.
+            expect(pagesOf({ spans: [words('x'.repeat(20), 100), picture(2 * LINE, 120)], at: 100 })).toEqual([[0, 0, 0, 1, 2], [2]]);
+        });
+
+        it('goes to a page of its own when it is taller than one, and the text goes on after it', () => {
+            const { pages } = flow([block(1), { spans: [picture(9 * LINE, 50)], at: 50 }, block(1, 100)]);
+
+            expect(pages.map((page) => page.lines.map((line) => line.paragraphIndex))).toEqual([[0], [1], [2]]);
+        });
+    });
+
     describe('mapping offsets back to the caller\'s positions', () => {
         it('walks the SPANS, so inline content between them is not skipped', () => {
-            // The gap between span positions is the editor's own -- an image or a
-            // field chip occupying a position and no text. Adding the text
+            // The gap between span positions is the editor's own -- a field
+            // chip, say, occupying a position and no text. Adding the text
             // offset to the block's start would drift past every one of them.
             const blocks: FlowBlock[] = [{
                 at: 1,
@@ -1203,9 +1258,8 @@ describe('the seam the editor paginates through', () => {
         footnoteId: 'read from the file only',
         field: 'read from the file only',
         fieldFormat: 'read from the file only',
-        // The editor measures its own opaque nodes and gives the engine a
-        // height, so it never hands over a picture to size.
-        image: 'read from the file only',
+        // As wide and as high as the editor draws it; its bytes stay there.
+        image: 'carried',
         shape: 'read from the file only',
         // A `w:ruby` gloss makes its line taller by a whole second line and
         // can decide the run's advance, so it moves a break twice

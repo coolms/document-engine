@@ -48,6 +48,11 @@ export interface TextSpan {
     readonly at?: number;
     /** On the span of a line break (`\n`): the next line starts below the floats on that side (`w:br/@w:clear`). */
     readonly clear?: BreakClear;
+    /**
+     * A picture standing in the line, as wide and as high as the editor draws it. `text` is then the one
+     * `OBJECT_REPLACEMENT` character, so the picture has a position of its own and a line may end on either side of it.
+     */
+    readonly image?: { readonly widthPx: number; readonly heightPx: number };
 }
 
 /** Per-block overrides; anything absent comes from the flow's base style. */
@@ -491,6 +496,8 @@ function positionOfRow(table: FlowTable, rowIndex: number): number | null {
     return table.at ?? null;
 }
 
+const NO_CONTENT = { bytes: new Uint8Array(0), contentType: '' };
+
 function toParagraph(block: FlowBlock, base: FlowStyle, fonts: FontCatalogue): Paragraph {
     const style = block.style ?? {};
     const family = style.fontFamily ?? base.fontFamily;
@@ -505,6 +512,8 @@ function toParagraph(block: FlowBlock, base: FlowStyle, fonts: FontCatalogue): P
             span.italic ?? style.italic ?? false,
         ).font,
         ...(undefined === span.clear ? {} : { clear: span.clear }),
+        // Its room alone: the editor draws the picture itself, so its bytes are not asked for.
+        ...(undefined === span.image ? {} : { image: { content: NO_CONTENT, ...span.image } }),
     }));
 
     // An empty block still occupies a line, and its height comes from the
@@ -562,8 +571,8 @@ function toParagraph(block: FlowBlock, base: FlowStyle, fonts: FontCatalogue): P
  * The caller's position for a text offset within a block.
  *
  * Resolved through the SPANS rather than from the block's own `at` plus the
- * offset: inline content the editor counts but this engine never sees -- an
- * image, a field chip -- sits between spans and occupies a position without
+ * offset: inline content the editor counts but this engine never sees -- a
+ * field chip, say -- sits between spans and occupies a position without
  * occupying any text. Adding the offset to the block's start would drift past
  * every one of them.
  */

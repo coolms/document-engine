@@ -339,6 +339,11 @@ export interface PlacedLine {
      */
     readonly lettersPx?: number;
     /**
+     * On a line that a picture or a shape makes taller: how tall it would be with its letters alone. A renderer with one
+     * line height for a whole paragraph takes this one, and the picture makes its own line taller by itself.
+     */
+    readonly textLinePx?: number;
+    /**
      * The list marker drawn beside this line, on the FIRST line of a list item
      * and nowhere else.
      *
@@ -1135,9 +1140,20 @@ export function layoutPages(
             end,
             heightPx: height + (isTable(tail)
                 ? tail.spaceBeforePx + firstRowHeight(tail)
-                : tail.style.spaceBeforePx + paragraphLineHeight(tail)),
+                : tail.style.spaceBeforePx + openingLineHeight(tail, atY + height)),
         };
     };
+
+    /**
+     * The room the first line of this paragraph needs, for what has to stay with it.
+     *
+     * With a picture in it the paragraph is broken to know: the picture may be on that line or on a later one, and a
+     * heading over it stayed behind at the foot of the page when the picture went on.
+     */
+    const openingLineHeight = (paragraph: Paragraph, atY: number): number =>
+        paragraph.runs.some((run) => undefined !== run.image)
+            ? flowParagraph(paragraph, atY + paragraph.style.spaceBeforePx).metrics[0]!.heightPx
+            : paragraphLineHeight(paragraph);
 
     /**
      * Flow a table's rows onto pages.
@@ -1689,6 +1705,7 @@ export function layoutPages(
                     yPx: cursorY,
                     heightPx: heights[lineIndex]!,
                     baselinePx: metrics[lineIndex]!.baselinePx,
+                    ...(undefined === metrics[lineIndex]!.textLinePx ? {} : { textLinePx: metrics[lineIndex]!.textLinePx }),
                     wordSpacingPx,
                     paragraphIndex,
                     lineIndex: before + lineIndex,
@@ -2155,7 +2172,7 @@ function measureParagraph(
         metrics: lines.map((line, index) => {
             const own = lineMetrics(line, paragraph, index === lines.length - 1);
             const drop = drops[index] ?? 0;
-            return 0 === drop ? own : { heightPx: own.heightPx + drop, baselinePx: own.baselinePx + drop, dropPx: drop };
+            return 0 === drop ? own : { ...own, heightPx: own.heightPx + drop, baselinePx: own.baselinePx + drop, dropPx: drop };
         }),
     };
 }
@@ -2178,11 +2195,14 @@ function lineMetrics(line: Line, paragraph: Paragraph, isLast: boolean): LineMet
     const natural = naturalBox(0 === line.pieces.length ? paragraph.runs : line.pieces);
     const rule = paragraph.style.lineRule ?? 'auto';
     const declaredPx = paragraph.style.lineHeightPx;
-    const heightPx = boxHeightPx(natural, paragraph, declaredPx, rule)
-        - (isLast ? paragraphEndTrimPx(natural, paragraph, rule) : 0);
+    const trimPx = isLast ? paragraphEndTrimPx(natural, paragraph, rule) : 0;
+    const heightPx = boxHeightPx(natural, paragraph, declaredPx, rule) - trimPx;
 
     return {
         heightPx,
+        ...(natural.heightPx > natural.textPx
+            ? { textLinePx: boxHeightPx({ ...natural, heightPx: natural.textPx }, paragraph, declaredPx, rule) - trimPx }
+            : {}),
         baselinePx: baselineOffsetPx({
             // A grid measures its leading against the PITCH, which the box may
             // be a multiple of -- a 1.5-spaced line on an 18pt grid is 27.00
