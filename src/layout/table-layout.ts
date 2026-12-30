@@ -892,6 +892,8 @@ export interface LineMetrics {
     readonly baselinePx: number;
     /** Of `heightPx`, how much is room above the line a float left too narrow (the line went below it). */
     readonly dropPx?: number;
+    /** The height its room beside the floats was sought for, where that is more than the letters of its paragraph. */
+    readonly roomForPx?: number;
     /** On a line that a picture or a shape makes taller: its height with the letters alone. */
     readonly textLinePx?: number;
 }

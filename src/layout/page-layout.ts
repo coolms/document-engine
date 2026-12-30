@@ -119,7 +119,7 @@ interface FlowedParagraph {
     readonly metrics: readonly LineMetrics[];
     /** The full column, before any float narrows an individual line. */
     readonly column: LineBox;
-    readonly boxOf: (lineIndex: number, topPx: number, clear?: BreakClear) => LineBox;
+    readonly boxOf: (lineIndex: number, topPx: number, clear?: BreakClear, ownPx?: number) => LineBox;
 }
 
 /**
@@ -1028,10 +1028,10 @@ export function layoutPages(
         // next is drawn where that next column is. The WIDTH is the one it was
         // broken at, so a section whose columns differ in width keeps the lines
         // it already has rather than re-breaking them halfway down.
-        const boxOf = (_lineIndex: number, topPx: number, clear?: BreakClear): LineRoom => lineRoomAt(
+        const boxOf = (_lineIndex: number, topPx: number, clear?: BreakClear, ownPx = 0): LineRoom => lineRoomAt(
             { leftPx: contentLeft() + style.indentLeftPx, widthPx: available },
             startY + topPx,
-            lettersPx,
+            Math.max(lettersPx, ownPx),
             current().floats,
             minLineRoom,
             clear,
@@ -1671,7 +1671,7 @@ export function layoutPages(
                 // The same box the line was BROKEN at, which means the same
                 // top: the heights of the lines before it, added the same way.
                 const box = boxOf(lineIndex, heights.slice(0, lineIndex)
-                    .reduce((total, each) => total + each, 0), lines[lineIndex - 1]?.clears);
+                    .reduce((total, each) => total + each, 0), lines[lineIndex - 1]?.clears, metrics[lineIndex]!.roomForPx);
                 const { offsetPx, wordSpacingPx } = alignLine(
                     lines[lineIndex]!,
                     box.widthPx - indent,
@@ -2106,7 +2106,7 @@ export function stackBlocks(
 function measureParagraph(
     paragraph: Paragraph,
     availableWidth: number,
-    boxOf?: (lineIndex: number, topPx: number, clear?: BreakClear) => LineBox | LineRoom,
+    boxOf?: (lineIndex: number, topPx: number, clear?: BreakClear, ownPx?: number) => LineBox | LineRoom,
 ): { lines: Line[]; lineHeight: number; metrics: readonly LineMetrics[] } {
     // A paragraph with NO runs draws nothing -- not even an empty line. The
     // reader makes one only for a piece of a paragraph a page break split off
@@ -2130,15 +2130,17 @@ function measureParagraph(
     // A line a float left too little room starts lower (see lineRoomAt): its drop counts as part of its height, so the
     // lines after it, the page that holds it and the line drawn there all see it.
     const drops: number[] = [];
+    // What a line turned out to need where the room for it was sought too low, by its place among the lines.
+    const needs: (number | undefined)[] = [];
     const topOf = (linesSoFar: readonly Line[]): number => linesSoFar
         .reduce((total, line, index) => total + lineMetrics(line, paragraph, false).heightPx + (drops[index] ?? 0), 0);
     const widthOf = (lineIndex: number, linesSoFar: readonly Line[]): number => {
         if (undefined === boxOf) return availableWidth;
-        const box = boxOf(lineIndex, topOf(linesSoFar), linesSoFar[lineIndex - 1]?.clears);
-        drops[lineIndex] = 'dropPx' in box ? box.dropPx : 0;
+        const box = boxOf(lineIndex, topOf(linesSoFar), linesSoFar[lineIndex - 1]?.clears, needs[lineIndex]);
+        drops[lineIndex] = dropOf(box);
         return box.widthPx;
     };
-    const lines = breakIntoLines(
+    const broken = (): Line[] => breakIntoLines(
         paragraph.runs,
         (lineIndex, linesSoFar) => 0 === lineIndex
             ? widthOf(lineIndex, linesSoFar) - style.indentFirstLinePx
@@ -2165,6 +2167,28 @@ function measureParagraph(
             },
         },
     );
+    let lines = broken();
+    // The room beside the floats is sought before the line is broken, with the height of the paragraph's letters. A line
+    // that holds a picture may reach into a float it was thought to stand above: its room is sought again
+    // with its own height, and it is broken again there. Every pass settles one line, from the first on. Letters are taller
+    // than the box of a line spaced below single or exactly: such a line takes its box and no more.
+    const askedPx = Math.min(paragraphLineHeight(paragraph), naturalBox(paragraph.runs).heightPx);
+    const ownPxOf = (line: Line): number => 0 === line.pieces.length ? 0
+        : Math.min(naturalBox(line.pieces).heightPx, lineMetrics(line, paragraph, false).heightPx);
+    for (let pass = 0; undefined !== boxOf && pass < lines.length + paragraph.runs.length; pass++) {
+        const at = lines.findIndex((line, index) => {
+            const ownPx = ownPxOf(line);
+            if (ownPx <= (needs[index] ?? askedPx)) return false;
+            const topPx = topOf(lines.slice(0, index)), clear = lines[index - 1]?.clears;
+            const given = boxOf(index, topPx, clear, needs[index]), wanted = boxOf(index, topPx, clear, ownPx);
+
+            return given.leftPx !== wanted.leftPx || given.widthPx !== wanted.widthPx || dropOf(given) !== dropOf(wanted);
+        });
+        if (-1 === at) break;
+        needs[at] = ownPxOf(lines[at]!);
+        needs.length = at + 1;
+        lines = broken();
+    }
 
     return {
         lines,
@@ -2172,10 +2196,14 @@ function measureParagraph(
         metrics: lines.map((line, index) => {
             const own = lineMetrics(line, paragraph, index === lines.length - 1);
             const drop = drops[index] ?? 0;
-            return 0 === drop ? own : { ...own, heightPx: own.heightPx + drop, baselinePx: own.baselinePx + drop, dropPx: drop };
+            const needed = undefined === needs[index] ? own : { ...own, roomForPx: needs[index] };
+            return 0 === drop ? needed : { ...needed, heightPx: own.heightPx + drop, baselinePx: own.baselinePx + drop, dropPx: drop };
         }),
     };
 }
+
+/** How far down a line was moved to find its room. */
+const dropOf = (box: LineBox | LineRoom): number => 'dropPx' in box ? box.dropPx : 0;
 
 /**
  * The box ONE line got, and where its baseline sits inside it.

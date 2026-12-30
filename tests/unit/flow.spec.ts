@@ -507,6 +507,48 @@ describe('paginateFlow', () => {
                 expect(into.dropPx, 'its letters reach into them: it goes below').toBeGreaterThan(0);
             });
 
+            /** A line whose letters end above two floats close to each other, which begin `gapPx` under its top. */
+            const over = (spans: FlowBlock['spans'], gapPx = LINE * 1.5): FlowBlock => ({
+                spans, at: 1, style: { lineHeightPx: LINE },
+                floats: pair(300).floats!.map((float) => ({ ...float, vertical: { relativeTo: 'paragraph' as const, offsetPx: gapPx } })),
+            });
+            /** On a page with room under the floats. */
+            const onTallPage = (item: FlowItem) => paginateFlow([item], { ...PAGE, heightPx: LINE * 30 },
+                { fonts: FONTS, base: BASE, minLineRoomPx: MIN_LINE_ROOM_PX });
+
+            it('puts a line below two floats when a picture in it reaches into them, with every word of it', () => {
+                const picture = (heightPx: number) => ({ text: OBJECT_REPLACEMENT, at: 5, image: { widthPx: CELL * 3, heightPx } });
+                const text = (heightPx: number) => [{ text: 'one ', at: 1 }, picture(heightPx), { text: ' two', at: 6 }];
+                const tall = onTallPage(over(text(LINE * 3))), first = lineOf(tall.pages, 0);
+                expect(tall.pages[0]!.lines, 'one line, not broken in the gap').toHaveLength(1);
+                expect(first.yPx + (first.dropPx ?? 0), 'at the foot of the floats').toBeCloseTo(floatFoot(tall.pages), 6);
+                expect(first.xPx, 'from the edge of the column').toBe(PAGE.marginLeftPx);
+                expect(tall.lineDrops).toEqual([{ at: 1, heightPx: first.dropPx }]);
+
+                const low = onTallPage(over(text(LINE)));
+                expect(low.lineDrops, 'a picture that ends above them moves nothing').toEqual([]);
+            });
+
+            it('the control: larger letters, whose height the paragraph states, go below them too', () => {
+                const large = (fontSizePx: number) => ({ ...over([{ text: 'one ', at: 1, fontSizePx }, { text: 'two', at: 5 }]), style: { lineHeightPx: MONO.naturalLineHeight(fontSizePx) } });
+                expect(onTallPage(large(64)).lineDrops).toHaveLength(1);
+                expect(onTallPage(large(16)).lineDrops).toEqual([]);
+            });
+
+            it('keeps a line spaced below single above two floats its box ends above, taller letters or not', () => {
+                const boxPx = MONO.naturalLineHeight(16) * 0.8;
+                const tight = (gapPx: number) => onTallPage({ ...over([{ text: 'one two', at: 1 }], gapPx), style: { lineHeightPx: boxPx } }).lineDrops;
+                expect(tight(boxPx + 0.3), 'it ends above them').toEqual([]);
+                expect(tight(boxPx - 0.3), 'it reaches into them').toHaveLength(1);
+            });
+
+            it('keeps the lines above the one with the picture where they are', () => {
+                const spans = [{ text: 'one', at: 1 }, { text: '\n', at: 4 }, { text: OBJECT_REPLACEMENT, at: 5, image: { widthPx: CELL * 3, heightPx: LINE * 3 } }];
+                const { pages, lineDrops } = onTallPage(over(spans, LINE * 2.5));
+                expect(pages[0]!.lines[0]!.dropPx ?? 0).toBe(0);
+                expect(lineDrops.map((drop) => drop.at)).toEqual([5]);
+            });
+
             it('gives a line any room beside ONE float and the margin, however narrow', () => {
                 const pages = flow([one(600), after(20)], false, MIN_LINE_ROOM_PX).pages;
                 expect(below(pages), '600 twips to the margin: beside').toBe(false);

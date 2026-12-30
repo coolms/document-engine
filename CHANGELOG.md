@@ -15,6 +15,9 @@ predate this file would be a worse record than not having them.
   the text they are drawn in, so a page could end at another line.
 - **Beside two of them on one side a line starts after the wider one**, whichever comes first. With the narrower one second
   it began under the wider one.
+- **A line that a picture makes taller goes below two floating tables it would reach into**, as in Word. Its
+  room was sought with the height of its letters alone, so it was counted above them, and an editor drew its first letters in the
+  gap between the tables and the rest below.
 
 ## 0.1.0-alpha.13 (2026-12-29)
 
