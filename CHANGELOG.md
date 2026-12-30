@@ -9,6 +9,13 @@ currently serves. Earlier alphas are deliberately not reconstructed: entries are
 in the same commit as the work they describe, and inventing the ones that
 predate this file would be a worse record than not having them.
 
+## Unreleased
+
+- **A picture or a table wholly in the margin takes nothing from the lines beside it.** They were counted up to it, wider than
+  the text they are drawn in, so a page could end at another line.
+- **Beside two of them on one side a line starts after the wider one**, whichever comes first. With the narrower one second
+  it began under the wider one.
+
 ## 0.1.0-alpha.13 (2026-12-29)
 
 - **The line after a break that says so starts below the floating tables** (`w:br` with `w:clear`: `all`, `left` or

@@ -70,6 +70,22 @@ describe('lineBoxAt', () => {
         expect(box).toEqual({ leftPx: 160, widthPx: 280 });
     });
 
+    it('leaves the line its column beside a float that stands in the margin', () => {
+        // The column runs from 100 to 500. Such a float gave the line the room up to itself, past the text.
+        expect(lineBoxAt(COLUMN, 0, 20, [float(20, 60)]), 'left of the text').toEqual(COLUMN);
+        expect(lineBoxAt(COLUMN, 0, 20, [float(40, 60)]), 'up to the text').toEqual(COLUMN);
+        expect(lineBoxAt(COLUMN, 0, 20, [float(520, 60)]), 'right of the text').toEqual(COLUMN);
+        expect(lineBoxAt(COLUMN, 0, 20, [float(500, 60)]), 'from the text on').toEqual(COLUMN);
+        expect(lineBoxAt(COLUMN, 0, 20, [float(20, 100)]), 'it reaches 20 into the text').toEqual({ leftPx: 120, widthPx: 380 });
+        expect(lineBoxAt(COLUMN, 0, 20, [float(20, 60), float(350, 150)]), 'one that does reach it').toEqual({ leftPx: 100, widthPx: 250 });
+    });
+
+    it('starts a line beside the wider of two floats on one side, in either order', () => {
+        // The narrower one second put the line back under the wider one.
+        expect(lineBoxAt(COLUMN, 0, 20, [float(100, 150), float(100, 60)])).toEqual({ leftPx: 250, widthPx: 250 });
+        expect(lineBoxAt(COLUMN, 0, 20, [float(100, 60), float(100, 150)])).toEqual({ leftPx: 250, widthPx: 250 });
+    });
+
     it('keeps the clear space around a float, not just the picture', () => {
         // The exclusion is what text avoids; the picture is only what is drawn.
         const spaced: PlacedFloat = { ...float(150, 50), exclusion: { xPx: 140, yPx: 0, widthPx: 70, heightPx: 50 } };

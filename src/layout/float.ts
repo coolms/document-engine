@@ -170,6 +170,11 @@ export function lineBoxAt(
 
         const left = float.exclusion.xPx;
         const right = float.exclusion.xPx + float.exclusion.widthPx;
+        // Outside what is left of the column, in the margin or behind an earlier float: it takes nothing from the line.
+        if (right <= box.leftPx || left >= box.leftPx + box.widthPx) {
+            continue;
+        }
+
         const roomLeft = left - box.leftPx;
         const roomRight = box.leftPx + box.widthPx - right;
 
