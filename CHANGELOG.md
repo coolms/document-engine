@@ -11,6 +11,8 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+## 0.1.0-alpha.14 (2026-12-31)
+
 - **A picture or a table wholly in the margin takes nothing from the lines beside it.** They were counted up to it, wider than
   the text they are drawn in, so a page could end at another line.
 - **Beside two of them on one side a line starts after the wider one**, whichever comes first. With the narrower one second
