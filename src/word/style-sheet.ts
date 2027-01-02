@@ -68,8 +68,8 @@ export interface RunProperties {
      * renderer given them separately would draw one over the other.
      */
     readonly highlightHex?: string;
-    /** `w:kern` -- see {@link readKerning}. Absent means not kerned. */
-    readonly kerned?: boolean;
+    /** `w:kern`, in half-points -- see {@link isKerned}. Absent or zero means not kerned. */
+    readonly kernFromHalfPoints?: number;
     /** `w:u` -- a rule under the text. */
     readonly underline?: Underline;
     /** `w:strike` / `w:dstrike` -- a rule through it. */
@@ -751,7 +751,7 @@ export function readRunProperties(rPr: XmlElement | null): RunProperties {
         ...pick('smallCaps', toggle(rPr, 'w:smallCaps')),
         ...pick('hidden', toggle(rPr, 'w:vanish')),
         ...pick('letterSpacingTwentieths', number(rPr.element('w:spacing'), 'w:val')),
-        ...pick('kerned', readKerning(rPr.element('w:kern'))),
+        ...pick('kernFromHalfPoints', readKerning(rPr.element('w:kern'))),
         // A DOUBLE strike wins: a run carrying both is struck twice in
         // Word, not once.
         ...pick<'strike', Strike>('strike',
@@ -762,27 +762,21 @@ export function readRunProperties(rPr: XmlElement | null): RunProperties {
 }
 
 /**
- * `w:kern`: whether this run's pairs are kerned at all.
+ * Whether the letter pairs of a run are set closer.
  *
- * The element states the SMALLEST size kerning applies to, in half-points, and
- * zero is how the format spells "off". LibreOffice reads only whether it is
- * there: a run saying `w:kern="40"` -- kern nothing under 20pt -- printed its
- * 10pt text kerned all the same, identically to one saying `16`.
- * The threshold is therefore not read here either, because honouring it would
- * put us at odds with the page for exactly the documents that state one.
- *
- * Absent means NOT kerned, which is what makes this worth reading at all:
- * nothing this platform generates says `w:kern`, and every one of those runs
- * was being measured kerned.
+ * `w:kern` names the SMALLEST size this is done at, in half-points; zero spells "off", and without it nothing is.
+ * Measured in Word: letters of 10pt under a limit of 8pt are 60.48pt wide, under one of 20pt 72.12pt, as wide as
+ * without the element. LibreOffice reads only whether the element is there.
  */
-function readKerning(kern: XmlElement | null): boolean | null {
-    if (null === kern) {
-        return null;
-    }
+export function isKerned(properties: RunProperties, sizeHalfPoints: number): boolean {
+    const from = properties.kernFromHalfPoints ?? 0;
 
-    const threshold = number(kern, 'w:val');
+    return from > 0 && sizeHalfPoints >= from;
+}
 
-    return null === threshold || threshold > 0;
+/** The limit `w:kern` states. An element without a number asks for it at every size. */
+function readKerning(kern: XmlElement | null): number | null {
+    return null === kern ? null : number(kern, 'w:val') ?? 1;
 }
 
 const BORDER_STYLES: Record<string, BorderStyle> = {

@@ -54,6 +54,7 @@ import type {
 } from '../layout/page-layout.js';
 import type { FontCatalogue } from './font-catalogue.js';
 import {
+    isKerned,
     StyleSheet,
     readParagraphProperties,
     readRunProperties,
@@ -2024,9 +2025,9 @@ class BodyReader {
             true === run.bold,
             true === run.italic,
         );
-        const sizePx = undefined === run.sizeHalfPoints
-            ? halfPointsToPx(this.fonts.defaultSizePt * 2)
-            : halfPointsToPx(run.sizeHalfPoints);
+        const sizeHalfPoints = run.sizeHalfPoints ?? this.fonts.defaultSizePt * 2;
+        const sizePx = halfPointsToPx(sizeHalfPoints);
+        const kerned = isKerned(run, sizeHalfPoints);
 
         if ('' === text) {
             return { properties: levelIndents(level), marker: null };
@@ -2039,14 +2040,14 @@ class BodyReader {
             // laid out entirely by ITS numbers, marker included.
             properties: levelIndents(level),
             marker: {
-                run: { text, font: resolved.font, sizePx, ...(true === run.kerned ? { kerned: true } : {}) },
+                run: { text, font: resolved.font, sizePx, ...(kerned ? { kerned: true } : {}) },
                 // Through `advanceOf` so the marker is measured by the same
                 // rule as the text beside it -- kerned only where the run says
                 // `w:kern`. A right-justified marker is placed BY
                 // this width, so the two must not disagree.
-                widthPx: advanceOf(text, { font: resolved.font, sizePx, kerned: true === run.kerned }),
+                widthPx: advanceOf(text, { font: resolved.font, sizePx, kerned }),
                 spacePx: 'space' === level.suffix
-                    ? advanceOf(' ', { font: resolved.font, sizePx, kerned: true === run.kerned })
+                    ? advanceOf(' ', { font: resolved.font, sizePx, kerned })
                     : 0,
                 justification: level.justification,
                 suffix: level.suffix,
@@ -3267,9 +3268,8 @@ class BodyReader {
             );
         }
 
-        const nominalPx = undefined === properties.sizeHalfPoints
-            ? halfPointsToPx(this.fonts.defaultSizePt * 2)
-            : halfPointsToPx(properties.sizeHalfPoints);
+        const sizeHalfPoints = properties.sizeHalfPoints ?? this.fonts.defaultSizePt * 2;
+        const nominalPx = halfPointsToPx(sizeHalfPoints);
 
         // A script run is SMALLER and sits off the line. Reducing the size here
         // rather than at drawing time means every measurement downstream --
@@ -3310,7 +3310,7 @@ class BodyReader {
                 || 0 === properties.letterSpacingTwentieths
                 ? {}
                 : { letterSpacingPx: pointsToPx(properties.letterSpacingTwentieths / 20) }),
-            ...(true === properties.kerned ? { kerned: true } : {}),
+            ...(isKerned(properties, sizeHalfPoints) ? { kerned: true } : {}),
         };
     }
 
