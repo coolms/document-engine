@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { OpcPackage, webStreamsCodec, type ZipCodec } from '../../src/opc/opc-package.js';
 import { FontCatalogue, type FontManifest } from '../../src/word/font-catalogue.js';
+import { isKerned } from '../../src/word/style-sheet.js';
 import { openWordFile } from '../../src/word/word-package.js';
 import { layoutPages, layoutSections } from '../../src/layout/page-layout.js';
 import { XmlDocument } from '../../src/ooxml/xml.js';
@@ -5932,16 +5933,24 @@ describe('w:kern, which decides whether a string is kerned at all', () => {
         expect(ops[1]!.kerned).toBe(true);
     });
 
-    it('reads w:kern as a switch and ignores the size it states', async () => {
-        // `w:kern="40"` asks for kerning above 20pt over 10pt text, so by the
-        // format's own reading it should do nothing. The print puts it at the
-        // same 462.85 as `w:kern="16"`, kerned -- LibreOffice reads only whether
-        // the element is THERE. Honouring the threshold would put us at odds
-        // with the page for exactly the files that state one.
+    it('leaves the pairs of letters smaller than w:kern names, as Word does', async () => {
+        // `w:kern="40"` asks for it from 20pt on, over 10pt text. Measured in
+        // Word: such a row is as wide as one that says nothing. LibreOffice
+        // kerns it all the same, the 462.85 above.
         const ops = await drawn();
 
-        expect(pt(ops[2]!.xPx)).toBe(pt(ops[1]!.xPx));
-        expect(ops[2]!.kerned).toBe(true);
+        expect(pt(ops[2]!.xPx)).toBe(pt(ops[0]!.xPx));
+        expect(ops[2]!.kerned).toBe(undefined);
+    });
+
+    it.each([
+        ['nothing stated', undefined, 20, false],
+        ['zero, which takes back what a style says', 0, 20, false],
+        ['a smaller size than the letters', 16, 20, true],
+        ['the very size of the letters', 20, 20, true],
+        ['a larger size', 21, 20, false],
+    ])('kerns from the size the file names on: %s', (_, from, size, kerned) => {
+        expect(isKerned(undefined === from ? {} : { kernFromHalfPoints: from }, size)).toBe(kerned);
     });
 
     it('leaves a string with no kern PAIR where it was, either way', async () => {

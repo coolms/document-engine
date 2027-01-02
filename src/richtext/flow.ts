@@ -40,6 +40,8 @@ export interface TextSpan {
     readonly italic?: boolean;
     readonly fontFamily?: string;
     readonly fontSizePx?: number;
+    /** Its letter pairs are set closer (`w:kern`), as the editor draws them. Absent means not. */
+    readonly kerned?: boolean;
     /**
      * The caller's position for this span's first character. Offsets within the
      * span are added to it, so it must advance one per UTF-16 unit -- which is
@@ -511,6 +513,7 @@ function toParagraph(block: FlowBlock, base: FlowStyle, fonts: FontCatalogue): P
             span.bold ?? style.bold ?? false,
             span.italic ?? style.italic ?? false,
         ).font,
+        ...(true === span.kerned ? { kerned: true } : {}),
         ...(undefined === span.clear ? {} : { clear: span.clear }),
         // Its room alone: the editor draws the picture itself, so its bytes are not asked for.
         ...(undefined === span.image ? {} : { image: { content: NO_CONTENT, ...span.image } }),

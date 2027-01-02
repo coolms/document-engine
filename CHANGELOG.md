@@ -11,6 +11,13 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+## 0.1.0-alpha.15 (2027-01-03)
+
+- **Letter pairs are set closer from the size the file names on** (`w:kern`), as in Word. Only whether the element stands
+  there was read, so small text under a limit for large titles was measured too narrow.
+- **A run given to the flow says whether its letter pairs are set closer** (`TextSpan.kerned`), so an editor's pages break
+  where its lines do.
+
 ## 0.1.0-alpha.14 (2026-12-31)
 
 - **A picture or a table wholly in the margin takes nothing from the lines beside it.** They were counted up to it, wider than
